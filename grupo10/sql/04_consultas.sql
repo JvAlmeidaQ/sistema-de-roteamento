@@ -1,7 +1,7 @@
 -- =============================================================================
 -- CONSULTAS SQL — ENTREGA E5 (SEÇÃO 6)
 -- Pré-requisito: 01_esquema.sql e 02_carga.sql (base consolidada da E4).
--- Ordem dos subdomínios: Identidade e Contato -> Comércio e Finanças -> Logística
+-- Ordem dos subdomínios: Identidade e Contato -> Catálogo -> Comércio e Finanças -> Logística -> Auditoria
 -- (mesma sequência de 01_esquema.sql).
 -- =============================================================================
 
@@ -110,10 +110,83 @@ SELECT p.id_pessoa,
 
 
 -- =============================================================================
+-- SUBDOMÍNIO: CATÁLOGO
+-- =============================================================================
+
+-- Consulta 5: "Qual a relação de todos os produtos com suas categorias? Produtos ainda sem categoria também devem aparecer. Mostrar nome do produto, preço e nome da categoria."
+-- Ator: Aplicação do catálogo / Lojista (Consulta 5 da E3, RF07).
+-- Técnica: Junção externa à esquerda (LEFT JOIN) preservando produtos mesmo sem categoria associada.
+-- Tabelas: produto, produto_categoria, categoria.
+SELECT p.nome AS nome_produto,
+       p.preco,
+       c.nome AS nome_categoria
+  FROM produto AS p
+  LEFT JOIN produto_categoria AS pc
+         ON pc.id_loja = p.id_loja
+        AND pc.id_produto = p.id_produto
+  LEFT JOIN categoria AS c
+         ON c.id_loja = pc.id_loja
+        AND c.id_categoria = pc.id_categoria
+ ORDER BY p.nome, c.nome;
+
+-- Consulta 6: "Quais lojas possuem produtos cadastrados e quais ainda não possuem nenhum produto? Mostrar loja e produto, quando houver."
+-- Ator: Gestão de catálogo / Suporte (RF07).
+-- Técnica: Junção externa à direita (RIGHT JOIN) preservando todas as lojas cadastradas.
+-- Tabelas: produto, loja.
+SELECT l.id_loja,
+       l.nome AS nome_loja,
+       p.id_produto,
+       p.nome AS nome_produto
+  FROM produto AS p
+ RIGHT JOIN loja AS l
+         ON l.id_loja = p.id_loja
+ ORDER BY l.id_loja, p.id_produto;
+
+-- Consulta 7: "Quais lojas possuem produtos associados a pelo menos duas categorias diferentes? Mostrar identificador, nome da loja e quantidade de categorias distintas associadas."
+-- Ator: Administração de catálogo / Comercial (Consulta 6 da E3, RF07).
+-- Técnica: Junção interna (INNER JOIN) + agrupamento com GROUP BY e filtro agregado com HAVING.
+-- Tabelas: loja, produto_categoria.
+SELECT l.id_loja,
+       l.nome,
+       COUNT(DISTINCT pc.id_categoria) AS quantidade_categorias
+  FROM loja AS l
+INNER JOIN produto_categoria AS pc
+        ON pc.id_loja = l.id_loja
+ GROUP BY l.id_loja, l.nome
+HAVING COUNT(DISTINCT pc.id_categoria) >= 2
+ ORDER BY l.id_loja;
+
+-- Consulta 8: "Quais produtos ativos possuem preço acima da média dos preços dos produtos da mesma loja? Mostrar loja, produto, preço e média."
+-- Ator: Lojista / Análise de precificação (RF07).
+-- Técnica: Junção interna (INNER JOIN) + subconsulta correlacionada escalar comparando com a média da própria loja.
+-- Tabelas: produto, loja.
+SELECT l.id_loja,
+       l.nome AS nome_loja,
+       p.id_produto,
+       p.nome AS nome_produto,
+       p.preco,
+       (
+           SELECT ROUND(AVG(p2.preco), 2)
+             FROM produto AS p2
+            WHERE p2.id_loja = p.id_loja
+       ) AS media_preco_loja
+  FROM produto AS p
+INNER JOIN loja AS l
+        ON l.id_loja = p.id_loja
+ WHERE p.ativo = TRUE
+   AND p.preco > (
+           SELECT AVG(p2.preco)
+             FROM produto AS p2
+            WHERE p2.id_loja = p.id_loja
+       )
+ ORDER BY l.id_loja, p.preco DESC;
+
+
+-- =============================================================================
 -- SUBDOMÍNIO: COMÉRCIO E FINANÇAS
 -- =============================================================================
 
--- Consulta 5: "Quais lojas (nome e CNPJ) já tiveram pedidos concluídos com todas as formas de pagamento usadas na plataforma?"
+-- Consulta 9: "Quais lojas (nome e CNPJ) já tiveram pedidos concluídos com todas as formas de pagamento usadas na plataforma?"
 -- Ator: Administração financeira / Comercial (Consulta 8 da E3, RF05).
 -- Técnica: Divisão relacional por dupla negação (NOT EXISTS / NOT EXISTS) com subconsulta correlacionada.
 -- Tabelas: loja, pedido.
@@ -136,7 +209,7 @@ SELECT l.id_loja,
        )
  ORDER BY l.id_loja;
 
--- Consulta 6: "Quais pedidos (exibindo id_pedido e valor_total) geraram comissão ao entregador estritamente maior que a parcela repassada à loja?"
+-- Consulta 10: "Quais pedidos (exibindo id_pedido e valor_total) geraram comissão ao entregador estritamente maior que a parcela repassada à loja?"
 -- Ator: Auditoria financeira / Administração (Consulta 9 da E3, RN05).
 -- Técnica: Seleção e projeção sobre a divisão de pagamento.
 -- Tabelas: divisao_pagamento.
@@ -146,7 +219,7 @@ SELECT dp.id_pedido,
  WHERE dp.comissao_entregador > dp.parcela_loja
  ORDER BY dp.id_pedido;
 
--- Consulta 7: "Quais pedidos tiveram valor total superior a R$ 100,00 e receberam avaliação ruim da loja (nota 1 ou 2)?"
+-- Consulta 11: "Quais pedidos tiveram valor total superior a R$ 100,00 e receberam avaliação ruim da loja (nota 1 ou 2)?"
 -- Ator: Qualidade e suporte comercial (Consulta 10 da E3, RF06/RN06).
 -- Técnica: Junção interna (INNER JOIN) com filtros de valor e nota.
 -- Tabelas: pedido, avaliacao_loja.
@@ -161,7 +234,7 @@ INNER JOIN avaliacao_loja al
    AND al.nota <= 2
  ORDER BY p.id_pedido;
 
--- Consulta 8: "Quais pedidos já foram entregues, mas ainda não receberam a avaliação da loja, do entregador ou de ambos? Mostrar o identificador do pedido e do cliente."
+-- Consulta 12: "Quais pedidos já foram entregues, mas ainda não receberam a avaliação da loja, do entregador ou de ambos? Mostrar o identificador do pedido e do cliente."
 -- Ator: Engajamento / Pós-venda (Consulta 11 da E3, RF06/RN13).
 -- Técnica: Operações de conjuntos (INTERSECT e EXCEPT) combinadas com INNER JOIN em pedido.
 -- Tabelas: entrega, avaliacao_loja, avaliacao_entregador, pedido.
@@ -182,7 +255,7 @@ INNER JOIN pedido p
         ON p.id_pedido = pendentes.id_pedido
  ORDER BY p.id_pedido;
 
--- Consulta 9: "Qual o pedido concluído de maior valor total?"
+-- Consulta 13: "Qual o pedido concluído de maior valor total?"
 -- Ator: Administração financeira (Consulta 12 da E3).
 -- Técnica: Subconsulta correlacionada com NOT EXISTS (tradução direta da álgebra relacional sem agregação).
 -- Tabelas: pedido.
@@ -200,7 +273,7 @@ SELECT p1.id_pedido,
        )
  ORDER BY p1.id_pedido;
 
--- Consulta 10: "Quais clientes têm pelo menos um pedido concluído pago com Pix ou dinheiro e pelo menos um pago com cartão de crédito? Mostrar nome e e-mail."
+-- Consulta 14: "Quais clientes têm pelo menos um pedido concluído pago com Pix ou dinheiro e pelo menos um pago com cartão de crédito? Mostrar nome e e-mail."
 -- Ator: Comercial / Marketing (Consulta 13 da E3).
 -- Técnica: União (UNION), Interseção (INTERSECT) e junção interna com pessoa.
 -- Tabelas: pedido, pessoa.
@@ -226,7 +299,7 @@ INNER JOIN pessoa pe
         ON pe.id_pessoa = clientes_alvo.id_cliente
  ORDER BY pe.id_pessoa;
 
--- Consulta 11: "Quais são os pedidos concluídos com valor total acima de R$ 250,00 e a nota da avaliação da loja, incluindo os pedidos que ainda não foram avaliados?"
+-- Consulta 15: "Quais são os pedidos concluídos com valor total acima de R$ 250,00 e a nota da avaliação da loja, incluindo os pedidos que ainda não foram avaliados?"
 -- Ator: Qualidade / Pós-venda (RF06/RN06).
 -- Técnica: Junção externa à direita (RIGHT JOIN) preservando pedidos concluídos sem avaliação registrada.
 -- Tabelas: avaliacao_loja, pedido.
@@ -241,7 +314,7 @@ SELECT p.id_pedido,
    AND p.valor_total > 250.00
  ORDER BY p.valor_total DESC, p.id_pedido;
 
--- Consulta 12: "Quais lojas acumularam repasse líquido total (soma de parcela_loja nas divisões de pagamento) superior a R$ 15.000,00 em pedidos concluídos, e qual a quantidade de pedidos e o ticket médio de cada uma?"
+-- Consulta 16: "Quais lojas acumularam repasse líquido total (soma de parcela_loja nas divisões de pagamento) superior a R$ 15.000,00 em pedidos concluídos, e qual a quantidade de pedidos e o ticket médio de cada uma?"
 -- Ator: Administração financeira / Lojista (RN05).
 -- Técnica: Junções internas + agrupamento com GROUP BY e filtro agregado com HAVING.
 -- Tabelas: loja, pedido, divisao_pagamento.
@@ -265,7 +338,7 @@ HAVING SUM(dp.parcela_loja) > 15000.00
 -- SUBDOMÍNIO: LOGÍSTICA
 -- =============================================================================
 
--- Consulta 13: "Quais rotas têm duas entregas ativas e quais são elas?"
+-- Consulta 17: "Quais rotas têm duas entregas ativas e quais são elas?"
 -- Ator: Operação logística (Consulta 14 da E3, RF04/RN02).
 -- Técnica: Autojunção das entregas ativas da mesma rota via CTE (id_entrega_1 < id_entrega_2 elimina autopares).
 -- Tabelas: entrega, rota.
@@ -286,7 +359,7 @@ INNER JOIN rota AS r
         ON r.id_rota = e1.id_rota
  ORDER BY r.id_rota, e1.id_entrega, e2.id_entrega;
 
--- Consulta 14: "Quais entregadores estão cadastrados e quais rotas abertas têm?"
+-- Consulta 18: "Quais entregadores estão cadastrados e quais rotas abertas têm?"
 -- Ator: Operação logística (Consulta 15 da E3, RF01/RF04).
 -- Técnica: LEFT JOIN com filtro de rota aberta no ON para preservar entregadores sem rota aberta.
 -- Tabelas: entregador, pessoa, rota.
@@ -302,7 +375,7 @@ INNER JOIN pessoa AS p
        AND r.encerrada_em IS NULL
  ORDER BY p.nome, e.tipo_veiculo, r.id_rota NULLS LAST;
 
--- Consulta 15: "Quais rotas possuem menos de duas entregas vinculadas?"
+-- Consulta 19: "Quais rotas possuem menos de duas entregas vinculadas?"
 -- Ator: Operação logística (RN02/RR02).
 -- Técnica: LEFT JOIN + GROUP BY + HAVING contando todos os vínculos de entrega da rota.
 -- Tabelas: rota, entrega.
@@ -318,7 +391,7 @@ SELECT r.id_rota,
 HAVING COUNT(e.id_entrega) < 2
  ORDER BY r.id_rota;
 
--- Consulta 16: "Quais entregadores já concluíram pelo menos duas entregas?"
+-- Consulta 20: "Quais entregadores já concluíram pelo menos duas entregas?"
 -- Ator: Gestor de Logística.
 -- Técnica: Junções internas + GROUP BY + HAVING exigindo mínimo de duas entregas concluídas.
 -- Tabelas: entregador, pessoa, rota, entrega.
@@ -337,7 +410,7 @@ INNER JOIN entrega AS e
 HAVING COUNT(e.id_entrega) >= 2
  ORDER BY entregas_concluidas DESC, en.id_pessoa;
 
--- Consulta 17: "Quais entregadores têm entregas ativas atrasadas?"
+-- Consulta 21: "Quais entregadores têm entregas ativas atrasadas?"
 -- Ator: Operação logística (apoio à RN03/RR05).
 -- Técnica: Subconsulta correlacionada com EXISTS filtrando previsões vencidas em status ativos.
 -- Tabelas: entregador, pessoa, rota, entrega.
@@ -357,7 +430,7 @@ INNER JOIN pessoa AS p
        )
  ORDER BY en.id_pessoa;
 
--- Consulta 18: "Quais entregadores possuem entregas em todos os status atribuídos existentes na base?"
+-- Consulta 22: "Quais entregadores possuem entregas em todos os status atribuídos existentes na base?"
 -- Ator: Gestor de Logística.
 -- Técnica: Divisão relacional por dupla negação (NOT EXISTS / NOT EXISTS) com USING.
 -- Tabelas: entregador, pessoa, rota, entrega.
@@ -378,7 +451,7 @@ SELECT en.id_pessoa AS id_entregador,
        )
  ORDER BY en.id_pessoa;
 
--- Consulta 19: "Quantas entregas cada entregador tem em cada status atribuído, incluindo zeros?"
+-- Consulta 23: "Quantas entregas cada entregador tem em cada status atribuído, incluindo zeros?"
 -- Ator: Gestor de Logística.
 -- Técnica: CROSS JOIN para matriz entregador x status + LEFT JOIN com COALESCE.
 -- Tabelas: entregador, rota, entrega.
@@ -402,7 +475,7 @@ SELECT en.id_pessoa AS id_entregador,
 -- SUBDOMÍNIO: AUDITORIA
 -- =============================================================================
 
--- Consulta 20: "Quais pedidos foram aceitos pela loja, mas ainda não têm registro de pagamento? Mostrar pedido, loja e cliente."
+-- Consulta 24: "Quais pedidos foram aceitos pela loja, mas ainda não têm registro de pagamento? Mostrar pedido, loja e cliente."
 -- Ator: Operação / Administração financeira (Consulta 16 da E3, RF05/RN04).
 -- Técnica: Junção interna (INNER JOIN) + subconsulta correlacionada com NOT EXISTS (tradução da diferença relacional).
 -- Tabelas: historico_pedido, pedido.
@@ -422,7 +495,7 @@ INNER JOIN pedido p
        )
  ORDER BY hp_aceito.data_hora DESC, p.id_pedido;
 
--- Consulta 21: "Quais entregas foram concluídas depois da previsão de entrega? Mostrar entrega, pedido, previsão e data real de entrega."
+-- Consulta 25: "Quais entregas foram concluídas depois da previsão de entrega? Mostrar entrega, pedido, previsão e data real de entrega."
 -- Ator: Operação logística / Auditoria de SLA (Consulta 17 da E3, RF06/RN04).
 -- Técnica: Junção interna com condição theta temporal (INNER JOIN ... ON he.data_hora > e.previsao_entrega).
 -- Tabelas: historico_entrega, entrega.
@@ -438,7 +511,7 @@ INNER JOIN entrega e
  WHERE he.status = 'entregue'
  ORDER BY atraso_minutos DESC, e.id_entrega;
 
--- Consulta 22: "Quais lojas acumularam pelo menos 5 entregas concluídas em atraso, exibindo o identificador e o nome da loja, o total de entregas atrasadas e o atraso médio em minutos?"
+-- Consulta 26: "Quais lojas acumularam pelo menos 5 entregas concluídas em atraso, exibindo o identificador e o nome da loja, o total de entregas atrasadas e o atraso médio em minutos?"
 -- Ator: Administração / Auditoria de SLA (RF10/RN04).
 -- Técnica: Múltiplas junções internas (INNER JOIN) + agrupamento com GROUP BY e filtro agregado com HAVING.
 -- Tabelas: historico_entrega, entrega, pedido, loja.
@@ -459,7 +532,7 @@ INNER JOIN loja l
 HAVING COUNT(e.id_entrega) >= 5
  ORDER BY total_entregas_atrasadas DESC, media_atraso_minutos DESC, l.id_loja;
 
--- Consulta 23: "Quais pedidos concluídos tiveram tempo total entre 'solicitado' e 'concluido' superior ao tempo médio de conclusão dos pedidos da mesma loja?"
+-- Consulta 27: "Quais pedidos concluídos tiveram tempo total entre 'solicitado' e 'concluido' superior ao tempo médio de conclusão dos pedidos da mesma loja?"
 -- Ator: Administração / Auditoria operacional (RF05/RF10/RN04).
 -- Técnica: Junções internas + subconsulta correlacionada escalar comparando a duração do pedido com a média da própria loja.
 -- Tabelas: pedido, historico_pedido.

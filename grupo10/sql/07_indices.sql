@@ -38,21 +38,21 @@ CREATE INDEX idx_telefone_tipo
 -- =============================================================================
 
 -- Tabela: pedido | Coluna: valor_total DESC | Tipo: B-tree parcial (status = 'concluido')
--- Benefício: Acelera a Consulta 9 (pedido concluído de maior valor total) e a
--- Consulta 11 (pedidos concluídos acima de R$ 250,00 ordenados por valor).
+-- Benefício: Acelera a Consulta 13 (pedido concluído de maior valor total) e a
+-- Consulta 15 (pedidos concluídos acima de R$ 250,00 ordenados por valor).
 CREATE INDEX idx_pedido_concluido_valor_total
     ON pedido USING btree (valor_total DESC)
     WHERE status = 'concluido';
 
 -- Tabela: pedido | Colunas: (id_loja, forma_pagamento) | Tipo: B-tree parcial (status = 'concluido')
--- Benefício: Acelera a Consulta 5 (divisão relacional de lojas com pedidos
--- concluídos em todas as formas de pagamento) e o resumo financeiro (Visão 3).
+-- Benefício: Acelera a Consulta 9 (divisão relacional de lojas com pedidos
+-- concluídos em todas as formas de pagamento) e o resumo financeiro (Visão 5).
 CREATE INDEX idx_pedido_concluido_loja_forma
     ON pedido USING btree (id_loja, forma_pagamento)
     WHERE status = 'concluido';
 
 -- Tabela: pedido | Colunas: (forma_pagamento, id_cliente) | Tipo: B-tree parcial (status = 'concluido')
--- Benefício: Acelera a Consulta 10 (clientes por forma de pagamento em pedidos
+-- Benefício: Acelera a Consulta 14 (clientes por forma de pagamento em pedidos
 -- concluídos).
 CREATE INDEX idx_pedido_concluido_cliente_forma
     ON pedido USING btree (forma_pagamento, id_cliente)
@@ -64,19 +64,19 @@ CREATE INDEX idx_pedido_concluido_cliente_forma
 -- =============================================================================
 
 -- Tabela: entrega | Coluna: id_rota | Tipo: B-tree
--- Benefício: Acelera a contagem de vínculos por rota (RN02/RR02), a Consulta 15
--- e a Visão 4 (vw_painel_rotas_logistica).
+-- Benefício: Acelera a contagem de vínculos por rota (RN02/RR02), a Consulta 19
+-- e a Visão 6 (vw_painel_rotas_logistica).
 CREATE INDEX idx_entrega_rota
     ON entrega USING btree (id_rota);
 
 -- Tabela: rota | Coluna: id_entregador | Tipo: B-tree
--- Benefício: Atende a Consulta 14 (rotas abertas por entregador) e a associação
--- de rotas ao entregador na Consulta 17.
+-- Benefício: Atende a Consulta 18 (rotas abertas por entregador) e a associação
+-- de rotas ao entregador na Consulta 21.
 CREATE INDEX idx_rota_entregador
     ON rota USING btree (id_entregador);
 
 -- Tabela: entrega | Colunas: (previsao_entrega, id_pedido) | Tipo: B-tree parcial
--- Benefício: Atende a Consulta 17 (entregadores com entregas ativas atrasadas)
+-- Benefício: Atende a Consulta 21 (entregadores com entregas ativas atrasadas)
 -- indexando apenas linhas nos estados ativos ('aceita', 'a_caminho').
 CREATE INDEX idx_entrega_ativa_previsao_pedido
     ON entrega USING btree (previsao_entrega, id_pedido)
@@ -90,7 +90,7 @@ CREATE INDEX idx_entrega_ativa_previsao_pedido
 -- Tabela: historico_pedido | Colunas: (status, data_hora) | Tipo: B-tree composto
 -- Benefício: Como a PK composta (id_pedido, status) começa por id_pedido, este
 -- índice acelera buscas e ordenações temporais filtradas por status (ex.:
--- pedidos 'aceito' ordenados por aceito_em na Consulta 20 e filtros por janela
+-- pedidos 'aceito' ordenados por aceito_em na Consulta 24 e filtros por janela
 -- temporal de status = 'concluido' cruzando com pedido em experimentos.md),
 -- eliminando Seq Scan e Sort em volume > 200.000 linhas.
 CREATE INDEX idx_historico_pedido_status_data_hora
@@ -100,7 +100,7 @@ CREATE INDEX idx_historico_pedido_status_data_hora
 -- Benefício: Acelera consultas e relatórios de pontualidade/SLA que filtram
 -- eventos logísticos concluídos (status = 'entregue') e comparam ou filtram
 -- intervalos em data_hora cruzando com entrega.previsao_entrega e pedido
--- (apoia a Consulta 21, a Consulta 22 e a Visão 6 — vw_auditoria_sla_entregas).
+-- (apoia a Consulta 25, a Consulta 26 e a Visão 8 — vw_auditoria_sla_entregas).
 CREATE INDEX idx_historico_entrega_status_data_hora
     ON historico_entrega USING btree (status, data_hora);
 
