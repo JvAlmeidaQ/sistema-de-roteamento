@@ -1,0 +1,1579 @@
+\documentclass[12pt,a4paper]{article}
+
+% -------------------------------------------------
+% Pacotes
+% -------------------------------------------------
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[brazil]{babel}
+\usepackage{geometry}
+\usepackage{array}
+\usepackage{longtable}
+\usepackage{booktabs}
+\usepackage{enumitem}
+\usepackage{titlesec}
+\usepackage{setspace}
+\usepackage[table]{xcolor}
+\usepackage{hyperref}
+\usepackage{graphicx}
+\usepackage{pdflscape}
+\usepackage{amsmath,amssymb}
+\usepackage{colortbl}
+\usepackage{makecell}
+
+% Nomes de relação
+\newcommand{\rel}[1]{\textsc{#1}}
+% Símbolos extras (junções externas)
+\newcommand{\loj}{\mathbin{\rule[-0.2ex]{0.4pt}{1.3ex}\mkern-5mu\bowtie}}
+\newcommand{\ojoin}{\mathbin{\mathop{\bowtie}\limits^{\text{ext}}}}
+\newcommand{\leftouter}{\mathbin{{\ooalign{$\bowtie$\cr\hidewidth$\scriptstyle\sqsupset$\hidewidth\cr}}}}
+
+% Estrutura de cada consulta
+\newcommand{\consulta}[3]{%
+  \subsection*{Consulta #1}
+  \textbf{Pergunta:} #2
+
+  \medskip
+  \textbf{Sequência de operações:}
+  \begin{align*}
+    #3
+  \end{align*}
+}
+
+% Linhas alternadas
+\rowcolors{2}{gray!12}{white}
+
+
+% ------------------------------------------------------------
+% Macros (colocar no preambulo do relatorio):
+   \newcommand{\pk}[1]{\underline{\textbf{#1}}}
+   \newcommand{\refl}[2]{\\\hspace*{1.5em}#1 \textit{References} #2}
+  \newcommand{\uniq}[1]{\\\hspace*{1.5em}\textit{Unique} #1}
+% ------------------------------------------------------------
+
+
+\geometry{
+    top=2.5cm,
+    bottom=2.5cm,
+    left=2.5cm,
+    right=2.5cm
+}
+
+\setstretch{1.15}
+
+\hypersetup{
+    colorlinks=true,
+    linkcolor=black,
+    urlcolor=blue
+}
+
+\titleformat{\section}
+  {\normalfont\Large\bfseries}
+  {\thesection.}{0.5em}{}
+
+\titleformat{\subsection}
+  {\normalfont\large\bfseries}
+  {\thesubsection}{0.5em}{}
+
+% =====================================================================
+% E5 - pacotes e macros para as Seções 6 (Consultas em SQL) e 7.1 (Visões)
+% Copie para o preâmbulo do relatório (ou use \input{e5_preambulo}).
+% Pacotes já carregados no relatório não precisam ser repetidos.
+% =====================================================================
+\usepackage{listings}
+\usepackage{needspace}
+
+\lstdefinestyle{sqlrel}{
+  language=SQL,
+  basicstyle=\ttfamily\footnotesize,
+  keywordstyle=\bfseries,
+  morekeywords={EXCEPT,INTERSECT,FILTER,USING,NATURAL,LOCAL,CHECK,OPTION,
+                REPLACE,VIEW,RIGHT,LEFT,INNER,FULL,OUTER,CROSS,ALL,
+                COALESCE,GREATEST,EXTRACT,EPOCH,ROUND,STRING_AGG,CURRENT_TIMESTAMP},
+  morecomment=[l]{--},
+  breaklines=true,
+  breakatwhitespace=false,
+  columns=fullflexible,
+  keepspaces=true,
+  showstringspaces=false,
+  frame=single,
+  framerule=0.4pt,
+  rulecolor=\color{black!40},
+  aboveskip=0.6\baselineskip,
+  belowskip=0.8\baselineskip
+}
+\lstset{style=sqlrel}
+
+% \consultasql{n}{pergunta}{ator}{tabelas}
+\newcommand{\consultasql}[4]{%
+  \Needspace{9\baselineskip}%
+  \par\medskip\noindent\textbf{Consulta #1:} \emph{#2}\par
+  \noindent\textbf{Ator:} #3.\par
+  \noindent\textbf{Tabelas:} #4.\par\smallskip
+}
+
+% \formasql{legenda} - usada na consulta com as quatro formas de junção
+\newcommand{\formasql}[1]{%
+  \Needspace{6\baselineskip}\par\smallskip\noindent\textit{#1}\par\vspace{-0.2\baselineskip}%
+}
+
+% \visaosql{n}{nome da visão}{ator}{objetivo}{atualizável? justifique}
+\newcommand{\visaosql}[5]{%
+  \Needspace{10\baselineskip}%
+  \par\medskip\noindent\textbf{Visão #1} (#2)\par
+  \noindent\textbf{Ator:} #3.\par
+  \noindent\textbf{Objetivo:} #4\par
+  \noindent\textbf{Atualizável? Justifique:} #5\par\smallskip
+}
+
+% evita linhas estouradas por identificadores longos
+\setlength{\emergencystretch}{3em}
+
+% -------------------------------------------------
+% Formatação das tabelas
+% -------------------------------------------------
+\definecolor{cabecalho}{HTML}{1F3864}
+
+\newcolumntype{P}[1]{>{\raggedright\arraybackslash}p{#1}}
+\renewcommand{\arraystretch}{1.4}
+\newcommand{\hd}[1]{\textcolor{white}{\textbf{#1}}}
+
+\begin{document}
+
+\begin{center}
+    {\Large \textbf{DCC060 - Banco de Dados}}\\[0.4cm]
+    {\large \textbf{Relatório de Trabalho Prático}}
+\end{center}
+
+\vspace{0.5cm}
+
+\section*{Identificação da Equipe}
+
+\rowcolors{2}{white}{gray!12}
+\begin{longtable}{P{4cm} P{\dimexpr\textwidth-4cm-4\tabcolsep\relax}}
+\rowcolor{cabecalho} \hd{Campo} & \hd{Informação} \\
+\endhead
+\textbf{Tema} & Sistema de Roteamento de Entregas \\
+\textbf{SGBD utilizado} & PostgreSQL \\
+\textbf{Integrante 1} & João Vitor Almeida Queiroz - 202435007 \\
+\textbf{Integrante 2} & Arthur de Souza Marques - 202435015 \\
+\textbf{Integrante 3} & Gustavo Bersan Moreira Campos - 202435019 \\
+\textbf{Integrante 4} & Murilo Lacerda Dutra - 202435023 \\
+\textbf{Integrante 5} & Theo Carvalho de Faria - 202435037 \\
+\end{longtable}
+
+\section{INTRODUÇÃO}
+
+\subsection*{Sistema de Roteamento e Intermediação de Pedidos}
+
+\subsection*{Contexto do Projeto}
+
+A plataforma opera no segmento de logística de entregas e comércio eletrônico,
+funcionando como um marketplace que conecta lojas a consumidores através de uma
+rede de entregadores parceiros. O destaque do projeto é a separação entre os
+processos comerciais e logísticos.
+
+Esses dois domínios são autônomos entre si. Quando um pedido é confirmado, ele gera
+automaticamente entregas e rotas independentes. Isso permite que cada área evolua
+sem afetar a outra, deixando espaço para a plataforma escalar sem quebrar o sistema.
+
+\subsection*{Domínio de Aplicação}
+
+O sistema centraliza o catálogo de produtos das lojas, captura a intenção de compra,
+processa a divisão financeira das transações e coordena toda a distribuição através de
+profissionais autônomos. A plataforma também mantém controle rigoroso sobre cada
+mudança de estado, garantindo integridade nas transações comerciais e logísticas.
+
+O sistema impede pedidos que misturam produtos de diferentes lojas. Todos os itens de
+uma compra devem pertencer ao catálogo da mesma loja, o que garante consistência e
+facilita o gerenciamento por parte do lojista.
+
+A plataforma também mantém históricos de avaliação separados para lojas e
+entregadores, permitindo que os consumidores avaliem a qualidade e a confiabilidade
+de ambos.
+
+\subsection*{Usuários do Sistema}
+
+O projeto foi pensado para três perfis primários de usuários:
+
+\begin{itemize}
+    \item \textbf{Clientes}: exploram as lojas disponíveis, montam pedidos,
+    acompanham o rastreio de suas encomendas e avaliam o serviço. As avaliações
+    funcionam em escala de 1 a 5 estrelas, com opção de comentário textual,
+    permitindo feedback detalhado sobre sua experiência com a loja e o entregador.
+
+    \item \textbf{Lojistas}: gerenciam catálogos e preços, controlam o funcionamento
+    de seus estabelecimentos e atualizam o status de preparação dos pedidos conforme
+    progridem.
+
+    \item \textbf{Entregadores}: visualizam a fila de entregas, assumem rotas de até
+    duas entregas e atualizam o status logístico até a entrega final.
+\end{itemize}
+
+\subsection*{Problemas Resolvidos}
+
+Sistemas de delivery convencionais enfrentam três problemas principais: roteamento
+ineficiente, falta de transparência nos repasses financeiros e rastreabilidade deficiente.
+
+Este projeto resolve o roteamento limitando cada rota a no máximo duas entregas
+simultâneas e impedindo que entregadores retenham pedidos enquanto têm entregas
+em atraso. Dessa forma, a plataforma garante melhor distribuição de carga e menos
+congestionamento na rede de entregas.
+
+A divisão de pagamentos é automatizada assim que a transação é concluída. O sistema
+calcula e separa de forma transparente a fatia do lojista, a comissão do entregador e
+a taxa da plataforma, eliminando disputas e atrasos.
+
+A rastreabilidade é garantida através de registros de auditoria imutáveis. Qualquer
+mudança de fase em um pedido ou entrega cria um histórico permanente que não pode
+ser alterado ou deletado, assegurando total transparência ao consumidor e segurança
+jurídica à plataforma.
+
+\subsection*{Escopo e Delimitações}
+
+O que fica de fora do modelo, para permitir focar no que é essencial para o sistema:
+
+\begin{itemize}
+    \item A gestão de estoque das lojas não foi incluída. A plataforma garante que
+    produtos estejam disponíveis no catálogo no momento da venda, mas não controla
+    inventário físico, insumos ou fichas técnicas das lojas.
+
+    \item O rastreamento das entregas em tempo real (GPS) também ficou de fora.
+    Um banco de dados relacional não é adequado para absorver coordenadas a cada
+    segundo. O acompanhamento se limita a eventos logísticos (mudanças de status).
+
+    \item A gestão de frotas e vínculos trabalhistas não foi pensada para o escopo atual.
+    Como os entregadores são autônomos, o sistema se restringe apenas ao pagamento
+    por corrida bem-sucedida.
+
+    \item Criação de promoções como cashback e preços dinâmicos também foram deixadas
+    de fora. O foco está no fluxo simples de compra, entrega e divisão de pagamentos.
+\end{itemize}
+
+Quanto às validações e integridades de dados, o formato dos documentos de
+identificação (CPF para pessoa física e CNPJ para as lojas) é garantido pelo banco de
+dados, que aceita apenas a quantidade correta de dígitos numéricos. O cálculo dos
+dígitos verificadores é feito na camada de aplicação, antes da gravação. Já os valores
+de preços e quantidades devem ser sempre maiores que zero, o que é garantido por
+restrições no banco de dados.
+
+\section{REQUISITOS DO PROJETO}
+
+Esta seção apresenta os requisitos funcionais do sistema (o que a plataforma deve
+oferecer aos seus usuários) e as regras de negócio (as restrições e condições que o
+sistema deve tratar). Para cada regra, indica-se onde ela será implementada:
+restrição de integridade no DDL, gatilho ou código da aplicação.
+
+\subsection{Requisitos do Sistema}
+
+\rowcolors{2}{white}{gray!12}
+\begin{longtable}{P{1.4cm} P{\dimexpr\textwidth-1.4cm-4\tabcolsep\relax}}
+\rowcolor{cabecalho} \hd{ID} & \hd{Requisito do Sistema} \\
+\endfirsthead
+\rowcolor{cabecalho} \hd{ID} & \hd{Requisito do Sistema (cont.)} \\
+\endhead
+
+\textbf{RF01} &
+O sistema deve permitir que os Clientes gerenciem seus dados pessoais como endereço e contatos, o Lojista deve conseguir gerenciar os dados da sua loja e o entregador gerenciar seus dados e contatos. \\
+
+\textbf{RF02} &
+O sistema deve permitir que o Cliente crie um Pedido, adicionando Produtos com suas
+quantidades específicas \\
+
+\textbf{RF03} &
+O Lojista aceita ou recusa uma solicitação de Pedido, liberando-o para pagamento apenas em caso de aprovação \\
+
+\textbf{RF04} &
+O sistema deve permitir que um Entregador visualize as entregas ativas disponíveis
+e aceite assumir uma delas. \\
+
+\textbf{RF05} &
+O sistema deve permitir a consulta da linha do tempo (rastreio passo a passo) de um
+Pedido e de sua Entrega. \\
+
+\textbf{RF06} &
+O sistema deve permitir que o Lojista atualize o status de preparação do pedido
+(ex.: ``Em Preparação'', ``Pronto'') e que o Entregador atualize o status da logística
+(ex.: ``A Caminho'', ``Entregue''). \\
+
+\textbf{RF07} &
+O sistema deve permitir que o Lojista altere o status de funcionamento da sua loja
+(ex.: ``Aberta'', ``Fechada'') e pause a venda de produtos específicos do catálogo
+sem precisar excluí-los do banco. \\
+
+\textbf{RF08} &
+O sistema deve permitir que o Cliente envie uma Avaliação (nota e comentário)
+direcionada à Loja e ao Entregador. \\
+
+\textbf{RF09} &
+O sistema deve calcular e registrar a divisão financeira do valor pago, discriminando
+a fatia devida à Loja, a comissão do Entregador e a taxa retida pela plataforma. \\
+
+\textbf{RF10} &
+O sistema deve fornecer consultas parametrizadas para as Lojas (ex.: filtrar por
+datas e status) para listar o volume de pedidos concluídos e o faturamento. \\
+
+\end{longtable}
+
+\subsection{Regras de Negócio}
+
+\rowcolors{2}{white}{gray!12}
+\begin{longtable}{P{1.4cm} P{9.2cm} >{\centering\arraybackslash}p{\dimexpr\textwidth-1.4cm-9.2cm-6\tabcolsep\relax}}
+\rowcolor{cabecalho} \hd{ID} & \hd{Regra de Negócio} & \hd{Implementação} \\
+\endfirsthead
+\rowcolor{cabecalho} \hd{ID} & \hd{Regra de Negócio (cont.)} & \hd{Implementação} \\
+\endhead
+
+\textbf{RN01} &
+Um pedido só pode ser feito se a loja estiver aberta. &
+Aplicação \\
+
+\textbf{RN02} &
+Uma rota deve ser composta por no máximo duas entregas. &
+Gatilho \\
+
+\textbf{RN03} &
+Caso exista alguma entrega atrasada, o entregador fica impedido de assumir uma
+segunda entrega. &
+Aplicação \\
+
+\textbf{RN04} &
+Qualquer mudança nos status do pedido ou da entrega deve gerar uma linha na
+respectiva tabela de histórico. &
+Gatilho \\
+
+\textbf{RN05} &
+A soma da parcela da loja, da comissão do entregador e da taxa da plataforma deve
+ser igual ao valor total pago pelo pedido. &
+Restrição (DDL) \\
+
+\textbf{RN06} &
+A nota dada na Avaliação (para a Loja ou para o Entregador) deve ser
+obrigatoriamente um número inteiro de 1 a 5. &
+Restrição (DDL) \\
+
+\textbf{RN07} &
+Um pedido não pode misturar Produtos de lojas diferentes. Todos os itens do pedido
+devem pertencer ao catálogo da mesma Loja. &
+Restrição (DDL) \\
+
+\textbf{RN08} &
+Os registros gravados nas tabelas de Histórico de Status são imutáveis. O sistema
+deve bloquear qualquer tentativa de UPDATE ou DELETE nestas tabelas. &
+Gatilho \\
+
+\textbf{RN09} &
+O valor unitário de um Produto no catálogo e a quantidade comprada no Item do Pedido
+devem ser estritamente maiores que zero. &
+Restrição (DDL) \\
+
+\textbf{RN10} &
+O CPF (11 dígitos) e o CNPJ (14 dígitos) devem conter apenas números e ter a
+quantidade correta de dígitos. &
+Restrição (DDL) \\
+
+\textbf{RN11} &
+O CPF e o CNPJ devem ter dígitos verificadores válidos (cálculo estrutural) antes de
+serem gravados. &
+Aplicação \\
+
+\textbf{RN12} &
+Uma Entrega só pode ser criada para um Pedido já pago pelo Cliente e confirmado pela
+Loja e Pronto &
+Gatilho \\
+
+\textbf{RN13} &
+Uma Avaliação só pode ser registrada para um Pedido cuja Entrega esteja finalizada. &
+Gatilho \\
+
+\end{longtable}
+
+\newpage
+\section{MODELAGEM CONCEITUAL E LÓGICA}
+\subsection{Diagrama Entidade Relacionamento}
+\begin{figure}[htbp]
+    \centering
+    \includegraphics[width=\textwidth]{modelo_sistema_roteamento.drawio.pdf}
+    \caption{Diagrama Entidade-Relacionamento (DER).}
+    \label{fig:der}
+\end{figure}
+
+\subsubsection{Esquema relacional}
+
+\begin{itemize}
+\item[] \textsc{Pessoa}(\pk{id\_pessoa}, nome, cpf, email)
+
+
+\item[] \textsc{Cliente}(\pk{id\_pessoa}, id\_endereco\_atual)
+\refl{id\_pessoa}{\textsc{Pessoa}.id\_pessoa}
+\refl{(id\_pessoa, id\_endereco\_atual)}{\textsc{Pessoa\_Endereco}(id\_pessoa, id\_endereco)}
+
+\item[] \textsc{Lojista}(\pk{id\_pessoa})
+\refl{id\_pessoa}{\textsc{Pessoa}.id\_pessoa}
+
+\item[] \textsc{Entregador}(\pk{id\_pessoa}, tipo\_veiculo)
+\refl{id\_pessoa}{\textsc{Pessoa}.id\_pessoa}
+
+\item[] \textsc{Telefone}(\pk{id\_pessoa}, \pk{numero}, tipo)
+\refl{id\_pessoa}{\textsc{Pessoa}.id\_pessoa}
+
+\item[] \textsc{Endereco}(\pk{id\_endereco}, logradouro, numero, bairro, cep, cidade, estado)
+
+\item[] \textsc{Pessoa\_Endereco}(\pk{id\_pessoa}, \pk{id\_endereco}, apelido, complemento, referencia)
+\refl{id\_pessoa}{\textsc{Pessoa}.id\_pessoa}
+\refl{id\_endereco}{\textsc{Endereco}.id\_endereco}
+
+\item[] \textsc{Loja}(\pk{id\_loja}, id\_lojista, id\_endereco, complemento\_endereco, cnpj, nome, telefone, status\_funcionamento, tempo\_entrega\_estimado, taxa\_entrega)
+\refl{id\_lojista}{\textsc{Lojista}.id\_pessoa}
+\refl{id\_endereco}{\textsc{Endereco}.id\_endereco}
+
+\item[] \textsc{Produto}(\pk{id\_produto}, id\_loja, nome, descricao, preco, ativo)
+\refl{id\_loja}{\textsc{Loja}.id\_loja}
+\uniq{id\_loja, id\_produto}
+
+\item[] \textsc{Categoria}(\pk{id\_categoria}, id\_loja, nome)
+\refl{id\_loja}{\textsc{Loja}.id\_loja}
+
+\item[] \textsc{Produto\_Categoria}(\pk{id\_produto}, \pk{id\_categoria}, id\_loja)
+\refl{(id\_loja, id\_produto)}{\textsc{Produto}(id\_loja, id\_produto)}
+\refl{(id\_loja, id\_categoria)}{\textsc{Categoria}(id\_loja, id\_categoria)}
+\uniq{id\_loja, id\_categoria}
+
+\item[] \textsc{Pedido}(\pk{id\_pedido}, id\_loja, id\_cliente, id\_endereco, complemento\_entrega, referencia\_entrega, observacao\_entrega, status, data\_pedido, forma\_pagamento, subtotal, taxa\_entrega, taxa\_servico, valor\_total)
+\refl{id\_loja}{\textsc{Loja}.id\_loja}
+\refl{id\_cliente}{\textsc{Cliente}.id\_pessoa}
+\refl{id\_endereco}{\textsc{Endereco}.id\_endereco}
+\uniq{id\_loja, id\_pedido}
+
+\item[] \textsc{Item\_Pedido}(\pk{id\_pedido}, \pk{id\_produto}, id\_loja, quantidade, valor\_unitario)
+\refl{(id\_loja, id\_pedido)}{\textsc{Pedido}(id\_loja, id\_pedido)}
+\refl{(id\_loja, id\_produto)}{\textsc{Produto}(id\_loja, id\_produto)}
+
+\item[] \textsc{Rota}(\pk{id\_rota}, id\_entregador, criada\_em, encerrada\_em)
+\refl{id\_entregador}{\textsc{Entregador}.id\_pessoa}
+
+\item[] \textsc{Entrega}(\pk{id\_entrega}, id\_pedido, id\_rota, status, previsao\_entrega)
+\refl{id\_pedido}{\textsc{Pedido}.id\_pedido}
+\refl{id\_rota}{\textsc{Rota}.id\_rota}
+
+\item[] \textsc{Avaliacao\_Loja}(\pk{id\_pedido}, nota, comentario, data\_avaliacao)
+\refl{id\_pedido}{\textsc{Pedido}.id\_pedido}
+
+\item[] \textsc{Avaliacao\_Entregador}(\pk{id\_pedido}, nota, comentario, data\_avaliacao)
+\refl{id\_pedido}{\textsc{Pedido}.id\_pedido}
+
+\item[] \textsc{Divisao\_Pagamento}(\pk{id\_pedido}, valor\_total, parcela\_loja, comissao\_entregador, taxa\_plataforma, calculada\_em)
+\refl{id\_pedido}{\textsc{Pedido}.id\_pedido}
+
+\item[] \textsc{Historico\_Pedido}(\pk{id\_pedido}, \pk{status}, data\_hora)
+\refl{id\_pedido}{\textsc{Pedido}.id\_pedido}
+
+\item[] \textsc{Historico\_Entrega}(\pk{id\_entrega}, \pk{status}, data\_hora)
+\refl{id\_entrega}{\textsc{Entrega}.id\_entrega}
+\end{itemize}
+
+\subsubsection{Decis\~oes de mapeamento n\~ao \'obvias}
+
+\textbf{Estrat\'egia de mapeamento da generaliza\c{c}\~ao:} A generaliza\c{c}\~ao de \textsc{Pessoa} em \textsc{Cliente}, \textsc{Lojista} e \textsc{Entregador} \'e total e compartilhada. Adotamos o mapeamento de \textbf{uma rela\c{c}\~ao por entidade}: \textsc{Pessoa} guarda os atributos comuns e cada papel vira uma rela\c{c}\~ao cuja chave prim\'aria \'e tamb\'em chave estrangeira para \textsc{Pessoa}. 
+
+Os motivos para essa escolha s\~ao tr\^es. Primeiro, no nosso sistema um usu'ario pode assumir v'arios pap'eis simultaneamente, mas seus dados cadastrais base (como nome e CPF) s~ao registrados uma unica vez na rela\c{c}~ao \textsc{Pessoa} evitando a duplica\c{c}~ao de dados. Segundo, cada papel \'e referenci\'avel por chave estrangeira: \textsc{Pedido} referencia \textsc{Cliente}, \textsc{Loja} referencia \textsc{Lojista} e \textsc{Rota} referencia \textsc{Entregador}, de modo que o banco impede que uma pessoa sem o papel correspondente apare\c{c}a nessas rela\c{c}\~oes. Terceiro, os atributos pr\'oprios de cada papel ficam isolados, sem valores nulos nas demais tabelas.
+
+Al\'em da generaliza\c{c}\~ao, as seguintes decis\~oes de mapeamento tamb\'em justificam destaque:
+
+\begin{itemize}
+\item \textbf{Garantia de que os itens s\~ao da mesma loja (RN07).} Para impedir itens de lojas diferentes no mesmo pedido, usamos chaves estrangeiras compostas. Em \textsc{Item\_Pedido}, a mesma coluna \texttt{id\_loja} \'e obrigada a satisfazer a refer\^encia de \textsc{Pedido} e de \textsc{Produto} simultaneamente. Se as lojas divergirem, o banco rejeita o relacionamento nativamente. \\ A Mesma ideia é aplicada em \textsc{Produto\_Categoria}, para que produto e categoria perten\c{c}am \`a mesma loja.
+\item \textbf{Endere\c{c}o.} Os campos de \textsc{Endereco} s\~ao imut\'aveis e o mesmo endere\c{c}o \'e uma \'unica linha, compartilhada por quem mora junto. O complemento e a refer\^encia s\~ao de cada pessoa e ficam em \textsc{Pessoa\_Endereco}, de modo que a edi\c{c}\~ao de um morador n\~ao se propaga aos outros. O pedido grava c\'opia do complemento e da refer\^encia no momento da compra, para preservar o hist\'orico.
+\item \textbf{Endere\c{c}o atual do cliente.} A chave estrangeira composta para \textsc{Pessoa\_Endereco} garante que o endere\c{c}o atual seja um dos cadastrados pela pr\'opria pessoa. O atributo pode ser nulo para quem ainda n\~ao cadastrou endere\c{c}o.
+\item \textbf{Dois ciclos de status.} O pedido e a entrega t\^em status e hist\'oricos pr\'oprios, preservando a autonomia entre o dom\'inio comercial e o log\'istico. A entrega \'e criada quando o pedido fica pronto, e \texttt{id\_rota} pode ser nulo at\'e um entregador assumir a entrega.
+\item \textbf{Avalia\c{c}\~oes e divis\~ao.} Usam \texttt{id\_pedido} como chave prim\'aria, o que impede mais de uma de cada tipo por pedido. A loja, e o entregador avaliados s\~ao obtidos pelo pedido.
+\item \textbf{Divis\~ao do pagamento.} Quando o pedido \'e entregue, a aplica\c{c}\~ao calcula as tr\^es parcelas. A \textbf{parcela da loja} \'e o subtotal menos o valor retido pela plataforma sobre ele; a \textbf{comiss\~ao do entregador} \'e a taxa de entrega; e a \textbf{taxa da plataforma} \'e a taxa de servi\c{c}o cobrada do cliente mais o valor retido sobre o subtotal. O percentual retido \'e um par\^ametro da plataforma, igual para todas as lojas, e n\~ao um atributo do banco.
+\end{itemize}
+
+
+\subsubsection{Restrições que não cabem no DER nem no modelo lógico}
+
+Abaixo estão as restrições e regras de negócio que não podem ser aplicadas pelo domínio estrutural do modelo relacional e DER (chaves primárias, estrangeiras e cardinalidades). As restrições estão divididas entre regras que precisam de implementação via gatilhos ou na aplicação e restrições mais simples (resolvidas por exemplo via \texttt{CHECK}).
+
+\begingroup
+\small
+\renewcommand{\arraystretch}{1.25}
+\begin{longtable}{|p{1.2cm}|p{9.0cm}|p{3.8cm}|}
+\hline
+\textbf{ID} & \textbf{Restrição} & \textbf{Mecanismo} \\ \hline
+\endfirsthead
+\hline
+\textbf{ID} & \textbf{Restrição} & \textbf{Mecanismo} \\ \hline
+\endhead
+
+\multicolumn{3}{|l|}{\textit{Cardinalidade e Limites Máximas}} \\ \hline
+RR01 & Um \textsc{Lojista} deve possuir ao menos uma \textsc{Loja}. Não é permitido excluir ou transferir sua última loja. & Gatilho Adiado \\ \hline
+RR02 & Uma \textsc{Rota} deve ser composta por, no máximo, duas entregas simultâneas. & Gatilho (BEFORE INSERT) \\ \hline
+
+\multicolumn{3}{|l|}{\textit{Validações Multi-Tabelas e Pertencimento}} \\ \hline
+RR03 & O \texttt{id\_endereco} de um \textsc{Pedido} deve, obrigatoriamente, pertencer ao conjunto de endereços cadastrados por aquele cliente em \textsc{Pessoa\_Endereco}. & Gatilho (BEFORE INSERT) \\ \hline
+RR04 & Um \textsc{Pedido} só pode ser criado se o status de funcionamento da \textsc{Loja} for aberto e se os produtos estiverem ativos no catálogo. & Aplicação \\ \hline
+RR05 & Se um \textsc{Entregador} possuir uma entrega com status atrasado, o sistema deve bloqueá-lo de assumir novas rotas. & Aplicação \\ \hline
+
+\multicolumn{3}{|l|}{\textit{Mudança de Estados/Fases}} \\ \hline
+RR06 & O status de um \textsc{Pedido} e de uma \textsc{Entrega} devem obedecer rigorosamente ao fluxo de transição predefinido (ex: \textit{solicitado} $\rightarrow$ \textit{aceito}), proibindo saltos indevidos. & Gatilho (BEFORE UPDATE) \\ \hline
+RR07 & A \textsc{Entrega} só pode ser criada se o \textsc{Pedido} correspondente estiver pago e com o status de preparo finalizado (\textit{pronto}). & Gatilho (BEFORE INSERT) \\ \hline
+RR08 & \textsc{Avaliacao} de (Loja/Entregador) e \textsc{Divisao\_Pagamento} só podem ser registradas caso a \textsc{Entrega} do pedido esteja concluída (\textit{entregue}). & Gatilho (BEFORE INSERT) \\ \hline
+
+\multicolumn{3}{|l|}{\textit{"Prints"  e Cálculos}} \\ \hline
+RR09 & O \texttt{valor\_unitario} do item e a \texttt{taxa\_entrega} no \textsc{Pedido} devem ser copiados dos valores atuais da loja e do produto no momento da compra, não podendo ser alterados via chave estrangeira. & Gatilho / Aplicação \\ \hline
+RR10 & Os valores totais armazenados em \textsc{Pedido} e \textsc{Divisao\_Pagamento} devem corresponder exatamente à soma dos valores unitários dos itens mais as taxas aplicáveis. & Gatilho Adiado \\ \hline
+
+\multicolumn{3}{|l|}{\textit{Imutabilidade e Historico}} \\ \hline
+RR11 & Os registros nas tabelas \textsc{Historico\_Pedido} e \textsc{Historico\_Entrega} são imutáveis. & Gatilho \\ \hline
+RR12 & Dados de localização (\texttt{logradouro}, \texttt{numero}, \texttt{cep}) na tabela \textsc{Endereco} não podem sofrer alterações após sua inserção. & Gatilho (Bloqueio de UPDATE) \\ \hline
+
+\multicolumn{3}{|l|}{\textit{Restrições Simples de Domínio (CHECK)}} \\ \hline
+RR13 & Valores financeiros e de quantidade (preços, taxas, quantidades de itens e parcelas) devem ser estritamente maiores ou maiores/iguais a zero, conforme seu contexto. & CHECK \\ \hline
+RR14 & Documentos de identificação (CPF, CNPJ) e códigos postais (CEP) devem possuir tamanho fixo e numérico válido (11, 14 e 8 dígitos, respectivamente). A sigla de estado (\texttt{UF}) deve ter 2 caracteres. & CHECK / Domínio \\ \hline
+RR15 & Notas de avaliação registradas para \textsc{Loja} ou \textsc{Entregador} devem ser estritamente números inteiros no intervalo fechado de 1 a 5. & CHECK \\ \hline
+
+\end{longtable}
+\endgroup
+ 
+
+\subsection{Normaliza\c{c}\~ao}
+\begingroup\raggedright
+ 
+A análise das dependências funcionais (DFs) considerou a semântica do domínio de negócio. Destacam-se duas premissas importantes para a classificação das formas normais: 
+primeiro, o atributo \texttt{tipo} de \textsc{Telefone} é uma classificação pessoal dada pelo usuário (celular, fixo, etc.), não sendo determinado pelo número em si; 
+segundo, um \texttt{cep} determina de forma única uma \texttt{cidade} e um \texttt{estado} (\texttt{cep} $\rightarrow$ \texttt{cidade, estado}), gerando uma dependência funcional que impacta a estrutura de endereços.
+ 
+\subsubsection{Forma normal de cada relação}
+
+\begingroup
+\small
+\renewcommand{\arraystretch}{1.2}
+\begin{longtable}{|>{\raggedright\arraybackslash}p{4.8cm}|>{\raggedright\arraybackslash}p{1.5cm}|>{\raggedright\arraybackslash}p{9.0cm}|}
+\hline
+\textbf{Relação} & \textbf{Forma} & \textbf{Justificativa} \\ \hline
+\endfirsthead
+\hline
+\textbf{Relação} & \textbf{Forma} & \textbf{Justificativa} \\ \hline
+\endhead
+
+\textsc{Pessoa} & FNBC & Chaves candidatas \texttt{id\_pessoa}, \texttt{cpf} e \texttt{email}; todo determinante é chave. \\ \hline
+
+\textsc{Cliente} & FNBC & \texttt{id\_pessoa} $\rightarrow$ \texttt{id\_endereco\_atual}; o determinante é a chave. \\ \hline
+
+\textsc{Lojista} & FNBC & Possui apenas a chave primária; não há DF não trivial. \\ \hline
+
+\textsc{Entregador} & FNBC & \texttt{id\_pessoa} $\rightarrow$ \texttt{tipo\_veiculo}. \\ \hline
+
+\textsc{Telefone} & FNBC & (\texttt{id\_pessoa}, \texttt{numero}) $\rightarrow$ \texttt{tipo}; sem outras DFs ocultas. \\ \hline
+
+\textsc{Endereco} & 2FN & A chave primária é simples (\texttt{id\_endereco}), logo não há dependências parciais. Entretanto, \texttt{cep} $\rightarrow$ \texttt{cidade, estado}, sendo \texttt{cep} não superchave e os atributos determinados não primos, o que viola a 3FN. \\ \hline
+
+\textsc{Pessoa\_Endereco} & FNBC & (\texttt{id\_pessoa}, \texttt{id\_endereco}) $\rightarrow$ \texttt{apelido, complemento, referencia}. \\ \hline
+
+\textsc{Loja} & FNBC & Chaves candidatas \texttt{id\_loja} e \texttt{cnpj}; todos os atributos dependem delas. \\ \hline
+
+\textsc{Produto} & FNBC & \texttt{id\_produto} $\rightarrow$ demais atributos. \\ \hline
+
+\textsc{Categoria} & FNBC & \texttt{id\_categoria} $\rightarrow$ \texttt{id\_loja, nome}. \\ \hline
+
+\textsc{Produto\_Categoria} & 1FN & \texttt{id\_produto} $\rightarrow$ \texttt{id\_loja} e \texttt{id\_categoria} $\rightarrow$ \texttt{id\_loja}. Como \texttt{id\_loja} depende de atributos que são partes individuais da chave composta (\texttt{id\_produto}, \texttt{id\_categoria}), há violação da 2FN. A redundância é mantida para garantir a integridade referencial entre produtos e categorias da mesma loja. \\ \hline
+
+\textsc{Pedido} & 2FN & A chave primária é simples (\texttt{id\_pedido}). A relação não apresenta dependências parciais. Entretanto, a dependência funcional $\{\texttt{subtotal}, \texttt{taxa\_entrega}, \texttt{taxa\_servico}\} \rightarrow \texttt{valor\_total}$ viola a 3FN, pois o determinante não é superchave e o atributo determinado não é primo. A manutenção de \texttt{valor\_total} preserva o valor financeiro consolidado do pedido. \\ \hline
+
+\textsc{Item\_Pedido} & 1FN & \texttt{id\_pedido} $\rightarrow$ \texttt{id\_loja} e \texttt{id\_produto} $\rightarrow$ \texttt{id\_loja}. Como \texttt{id\_loja} depende de atributos que são partes individuais da chave composta (\texttt{id\_pedido}, \texttt{id\_produto}), há violação da 2FN. A redundância é mantida para garantir a integridade referencial e assegurar que todos os produtos do pedido pertençam à mesma loja (RN07). \\ \hline
+
+\textsc{Rota} & FNBC & \texttt{id\_rota} $\rightarrow$ \texttt{id\_entregador, criada\_em, encerrada\_em}. \\ \hline
+
+\textsc{Entrega} & FNBC & Chaves candidatas \texttt{id\_entrega} e \texttt{id\_pedido}. \\ \hline
+
+\textsc{Avaliacao\_Loja} & FNBC & \texttt{id\_pedido} $\rightarrow$ \texttt{nota, comentario, data\_avaliacao}. \\ \hline
+
+\textsc{Avaliacao\_Entregador} & FNBC & \texttt{id\_pedido} $\rightarrow$ \texttt{nota, comentario, data\_avaliacao}. \\ \hline
+
+\textsc{Divisao\_Pagamento} & 2FN &
+A chave primária é simples (\texttt{id\_pedido}). A relação não apresenta dependências parciais. Entretanto, a dependência funcional:
+
+\makecell[l]{$\{\texttt{parcela\_loja}, \texttt{comissao\_entregador},$\\
+$\texttt{taxa\_plataforma}\} \rightarrow \texttt{valor\_total}$}
+
+viola a 3FN, pois o determinante não é superchave e o atributo determinado não é primo. A manutenção de \texttt{valor\_total} permite validar a divisão financeira por meio de restrições de integridade. \\ \hline
+
+\textsc{Historico\_Pedido} & FNBC & (\texttt{id\_pedido}, \texttt{status}) $\rightarrow$ \texttt{data\_hora}. Como um mesmo pedido não registra o mesmo status mais de uma vez, o determinante corresponde à chave primária. \\ \hline
+
+\textsc{Historico\_Entrega} & FNBC & (\texttt{id\_entrega}, \texttt{status}) $\rightarrow$ \texttt{data\_hora}. Como uma mesma entrega não registra o mesmo status mais de uma vez, o determinante corresponde à chave primária. \\ \hline
+
+\end{longtable}
+\endgroup
+ 
+\subsubsection{Caminho escolhido}
+ 
+Como cinco rela\c{c}\~oes n\~ao est\~ao na 3°FN, iremos seguir com o \textbf{primeiro caminho}. A rela\c{c}\~ao \textsc{Endereco} será decomposta, porque \'e o \'unico caso em que a decomposi\c{c}\~ao n\~ao traz conflitos com nenhuma regra de neg\'ocio. Para as outras quatro, vamos justificar por que optamos por desnormalizar de propósito.
+
+\subsubsection{Decomposição de \textsc{Endereco}}
+ 
+\textbf{Esquema original:} \textsc{Endereco}(\pk{id\_endereco}, logradouro, numero, bairro, cep, cidade, estado).
+ 
+\textbf{Dependências funcionais:}
+\begin{itemize}
+    \item \texttt{id\_endereco} $\rightarrow$ \texttt{logradouro, numero, bairro, cep, cidade, estado}
+    \item \texttt{cep} $\rightarrow$ \texttt{cidade, estado}
+\end{itemize}
+
+Analisando a relação \textsc{Endereco}, como a chave primária é simples, não há dependência parcial, e a relação está em 2FN. Porém, a dependência funcional \texttt{cep} $\rightarrow$ \texttt{cidade, estado} gera uma dependência transitiva (\texttt{id\_endereco} $\rightarrow$ \texttt{cep} $\rightarrow$ \texttt{cidade, estado}), pois \texttt{cep} não é chave e \texttt{cidade} e \texttt{estado} não pertencem a nenhuma chave candidata. Isso viola a 3FN e, consequentemente, a FNBC.
+
+\textbf{Dados de exemplo:}
+\begin{center}
+\small
+\begin{tabular}{|c|l|c|l|l|l|l|}
+\hline
+\texttt{id\_endereco} & \texttt{logradouro} & \texttt{numero} & \texttt{bairro} & \texttt{cep} & \texttt{cidade} & \texttt{estado} \\ \hline
+1 & Rua Halfeld & 150 & Centro & 36010-000 & Juiz de Fora & MG \\ \hline
+2 & Rua Halfeld & 200 & Centro & 36010-000 & Juiz de Fora & MG \\ \hline
+3 & Av. Afonso Pena & 1050 & Funcionários & 30130-002 & Belo Horizonte & MG \\ \hline
+\end{tabular}
+\end{center}
+ 
+\textbf{Anomalias:}
+\begin{itemize}
+\item \textit{Redundância e alteração:} a cidade e o estado do CEP 36010-000 estão repetidos nas linhas 1 e 2. Corrigir o nome do município só na linha 1 deixaria o mesmo CEP em duas cidades diferentes. A imutabilidade do endereço reduz esse risco, mas não elimina a repetição física no armazenamento.
+\item \textit{Inserção:} não é possível registrar que o CEP 36016-000 pertence a um município sem cadastrar um endereço completo com logradouro e número, pois essa informação só existe dentro de uma linha de \textsc{Endereco}, identificada por \texttt{id\_endereco}.
+\item \textit{Exclusão:} excluir a linha 3, única com o CEP 30130-002, apaga também a informação de que esse CEP específico pertence a Belo Horizonte, MG.
+\end{itemize}
+ 
+\textbf{Decomposi\c{c}\~ao:}
+ 
+\textsc{Cep}(\pk{cep}, cidade, estado)
+ 
+\textsc{Endereco}(\pk{id\_endereco}, logradouro, numero, bairro, cep)
+\refl{cep}{\textsc{Cep}.cep}
+ 
+
+\textbf{Junção sem perdas.} O atributo em comum que liga as duas tabelas é o \texttt{cep}. Como o \texttt{cep} virou a chave primária da nova relação \textsc{Cep}, nós garantimos que, ao fazer um JOIN para juntar os dados de volta, o banco não vai gerar linhas falsas e a tabela original será remontada perfeitamente.
+ 
+\textbf{Preserva\c{c}\~ao de depend\^encias.} \texttt{cep} $\rightarrow$ \texttt{cidade, estado} fica em \textsc{Cep}, \newline e \texttt{id\_endereco} $\rightarrow$ \texttt{logradouro, numero, bairro, cep} fica em \textsc{Endereco}. \newline A DF original \texttt{id\_endereco} $\rightarrow$ \texttt{cidade, estado} \'e recuperada por transitividade. Nenhuma DF se perde.
+ 
+\textbf{Forma normal resultante.} Em \textsc{Cep} a \'unica DF tem a chave \texttt{cep} como determinante; em \textsc{Endereco} o \'unico determinante \'e a chave \texttt{id\_endereco}, logo ambas est\~ao na FNBC.
+ 
+\subsubsection{Desnormalizações propositais}
+
+Nas quatro relações abaixo, a decomposição é possível, preservaria as dependências e não iria apresentar perdas de junção. No entanto, aplicar a decomposição iria enfraquecer ou impedir a validação de regras de negócio por meio de restrições do SGBD.
+
+\begin{itemize}
+\item \textbf{\textsc{Item\_Pedido}} (\texttt{id\_pedido} $\rightarrow$ \texttt{id\_loja}): A decomposição removeria o \texttt{id\_loja}, atributo que também está presente em \textsc{Pedido}. Sua manutenção permite definir chaves estrangeiras compostas que garantem que o pedido e o produto referenciado pertencem à mesma loja. Dessa forma, a regra de que os itens de um pedido não podem pertencer a lojas diferentes (RN07) é validada por meio de DDL. A redundância não introduz inconsistência, pois as chaves estrangeiras obrigam o \texttt{id\_loja} do item a corresponder simultaneamente ao do pedido e ao do produto.
+
+\item \textbf{\textsc{Produto\_Categoria}} (\texttt{id\_produto} $\rightarrow$ \texttt{id\_loja}): O raciocínio é o mesmo do item anterior. A manutenção do \texttt{id\_loja} permite definir chaves estrangeiras compostas que garantem que o produto e a categoria associados pertencem à mesma loja. Sem esse atributo, a validação dessa regra dependeria de um mecanismo adicional, como um gatilho.
+
+\item \textbf{\textsc{Pedido}} (\{\texttt{subtotal, taxa\_entrega, taxa\_servico}\} $\rightarrow$ \texttt{valor\_total}): Embora o \texttt{valor\_total} seja funcionalmente determinado pelos demais atributos, guardar esse atributo permite preservar o valor financeiro consolidado do pedido, evitando a necessidade de se fazer calculos a cada consulta. Esse valor será a referência utilizada no processamento da divisão de pagamentos. Sua consistência é garantida por restrições de domínio (\texttt{CHECK}) e pelo gatilho de consolidação financeira (RR10).
+
+\item \textbf{\textsc{Divisao\_Pagamento}} (\{\texttt{parcela\_loja, comissao\_entregador, taxa\_plataforma}\} $\rightarrow$ \texttt{valor\_total}): A manutenção do \texttt{valor\_total} na própria relação permite validar, por meio de uma restrição \texttt{CHECK}, que a soma das parcelas corresponde ao total da divisão de pagamento (RN05). Sem essa coluna/campo, a validação dependeria de um mecanismo adicional. O gatilho da RR10 garante que o total registrado nessa relação corresponda ao valor consolidado em \textsc{Pedido}.
+\end{itemize}
+
+Existem outras redundâncias entre relações que não configuram violações de normalização, pois representam informações de histórico preservadas de forma intencional . É o caso do \texttt{valor\_unitario} copiado para \textsc{Item\_Pedido}, que preserva o preço exato praticado no momento da compra (RR09), e dos atributos \texttt{complemento\_entrega} e \texttt{referencia\_entrega} em \textsc{Pedido}, que preservam as instruções originais de entrega, independentemente de alterações posteriores no cadastro de endereços do cliente.
+ 
+\subsubsection{Esquema ap\'os a normaliza\c{c}\~ao}
+ 
+O esquema da Se\c{c}\~ao de modelagem l\'ogica permanece o mesmo, exceto pela substitui\c{c}\~ao de \textsc{Endereco} pelo par \textsc{Cep} e \textsc{Endereco} mostrado acima.
+\endgroup
+ 
+\section{Consultas em Álgebra Relacional}
+\label{sec:consultas-ar}
+
+Esta seção apresenta as consultas em álgebra relacional sobre o esquema da E2.
+Para cada uma, indicamos a pergunta e a sequência de operações que a responde.
+
+% ---------- Modelo de consulta (copiar para cada nova) ----------
+
+%------------- Subdomínio: Identidade e Contato --------------------
+\consulta{1}{Quais pessoas atuam como Lojista ou como Entregador e não possuem nenhum telefone do tipo celular (nome e e-mail)?}{%
+  \text{Operacionais} &\leftarrow \pi_{\text{id\_pessoa}}(\rel{Lojista}) \cup \pi_{\text{id\_pessoa}}(\rel{Entregador}) \\
+  \text{ComCelular}   &\leftarrow \pi_{\text{id\_pessoa}}\big(\sigma_{\text{tipo = `celular'}}(\rel{Telefone})\big) \\
+  \text{SemCelular}   &\leftarrow \text{Operacionais} - \text{ComCelular} \\
+  \text{Resultado}    &\leftarrow \pi_{\text{nome, email}}\big(\text{SemCelular} \bowtie \rel{Pessoa}\big)
+}
+
+\consulta{2}{Quais pessoas são, ao mesmo tempo, Cliente e Entregador e possuem pelo menos um telefone de cada tipo cadastrado no sistema (nome e tipo de veículo)?}{%
+  \text{Tipos}         &\leftarrow \pi_{\text{tipo}}(\rel{Telefone}) \\
+  \text{PessoaTipo}    &\leftarrow \pi_{\text{id\_pessoa, tipo}}(\rel{Telefone}) \\
+  \text{TodosOsTipos}  &\leftarrow \text{PessoaTipo} \div \text{Tipos} \\
+  \text{ClienteEntreg} &\leftarrow \pi_{\text{id\_pessoa}}(\rel{Cliente}) \cap \pi_{\text{id\_pessoa}}(\rel{Entregador}) \\
+  \text{Alvo}          &\leftarrow \text{TodosOsTipos} \cap \text{ClienteEntreg} \\
+  \text{Resultado}     &\leftarrow \pi_{\text{nome, tipo\_veiculo}}\big((\text{Alvo} \bowtie \rel{Pessoa}) \bowtie \rel{Entregador}\big)
+}
+
+%------------- Subdomínio: Catálogo --------------------
+
+\consulta{3}{Quais produtos ativos pertencem a lojas abertas com entrega gratuita? Mostrar identificador, nome e preço do produto e o identificador da loja.}{%
+  \text{LojasSelecionadas} &\leftarrow \sigma_{\text{status\_funcionamento = `aberta'} \,\land\, \text{taxa\_entrega} = 0}(\rel{Loja}) \\
+  \text{ProdutosAtivos}     &\leftarrow \sigma_{\text{ativo = TRUE}}(\rel{Produto}) \\
+  \text{LojasIds}          &\leftarrow \pi_{\text{id\_loja}}(\text{LojasSelecionadas}) \\
+  \text{Resultado}         &\leftarrow \pi_{\text{id\_produto, nome, preco, id\_loja}}(\text{ProdutosAtivos} \bowtie \text{LojasIds})
+}
+
+\consulta{4}{Quais produtos cadastrados nunca foram incluídos em nenhum pedido? Mostrar identificador, nome e identificador da loja.}{%
+  \text{Cadastrados}  &\leftarrow \pi_{\text{id\_produto}}(\rel{Produto}) \\
+  \text{Pedidos}      &\leftarrow \pi_{\text{id\_produto}}(\rel{Item\_Pedido}) \\
+  \text{NuncaPedidos} &\leftarrow \text{Cadastrados} - \text{Pedidos} \\
+  \text{Resultado}    &\leftarrow \pi_{\text{id\_produto, nome, id\_loja}}(\text{NuncaPedidos} \bowtie \rel{Produto})
+}
+
+\consulta{5}{Qual a relação de todos os produtos com suas categorias? Produtos ainda sem categoria também devem aparecer. Mostrar nome do produto, preço e nome da categoria.}{%
+  \text{ProdutosBase}  &\leftarrow \pi_{\text{id\_loja, id\_produto, nome, preco}}(\rel{Produto}) \\
+  \text{Associacoes}   &\leftarrow \pi_{\text{id\_loja, id\_produto, id\_categoria}}(\rel{Produto\_Categoria}) \\
+  \text{ComAssoc}      &\leftarrow \text{ProdutosBase} \loj \text{Associacoes} \\
+  \text{Categorias}    &\leftarrow \rho_{\text{Categorias(id\_loja, id\_categoria, nome\_categoria)}}\big(\pi_{\text{id\_loja, id\_categoria, nome}}(\rel{Categoria})\big) \\
+  \text{Resultado}     &\leftarrow \pi_{\text{nome, preco, nome\_categoria}}(\text{ComAssoc} \loj \text{Categorias})
+}
+
+\consulta{6}{Quais lojas possuem produtos associados a pelo menos duas categorias diferentes? Mostrar identificador e nome da loja.}{%
+  \text{CategoriasProdutos} &\leftarrow \pi_{\text{id\_loja, id\_categoria}}(\rel{Produto\_Categoria}) \\
+  C_1 &\leftarrow \rho_{C_1(\text{id\_loja\_1, id\_categoria\_1})}(\text{CategoriasProdutos}) \\
+  C_2 &\leftarrow \rho_{C_2(\text{id\_loja\_2, id\_categoria\_2})}(\text{CategoriasProdutos}) \\
+  \text{Pares} &\leftarrow C_1 \bowtie_{\text{id\_loja\_1 = id\_loja\_2} \,\land\, \text{id\_categoria\_1} < \text{id\_categoria\_2}} C_2 \\
+  \text{LojasSelecionadas} &\leftarrow \rho_{\text{LojasSelecionadas(id\_loja)}}\big(\pi_{\text{id\_loja\_1}}(\text{Pares})\big) \\
+  \text{Resultado} &\leftarrow \pi_{\text{id\_loja, nome}}(\text{LojasSelecionadas} \bowtie \rel{Loja})
+}
+
+\consulta{7}{Quais lojas possuem pelo menos um produto ativo em cada faixa de preço: econômico (até R\$ 20), intermediário (acima de R\$ 20 até R\$ 50) e premium (acima de R\$ 50)? Mostrar nome e CNPJ da loja.}{%
+  \text{LojasEconomicas}      &\leftarrow \pi_{\text{id\_loja}}\big(\sigma_{\text{ativo = TRUE} \,\land\, \text{preco} \leq 20}(\rel{Produto})\big) \\
+  \text{LojasIntermediarias}  &\leftarrow \pi_{\text{id\_loja}}\big(\sigma_{\text{ativo = TRUE} \,\land\, \text{preco} > 20 \,\land\, \text{preco} \leq 50}(\rel{Produto})\big) \\
+  \text{LojasPremium}         &\leftarrow \pi_{\text{id\_loja}}\big(\sigma_{\text{ativo = TRUE} \,\land\, \text{preco} > 50}(\rel{Produto})\big) \\
+  \text{EcoEInter}            &\leftarrow \text{LojasEconomicas} \cap \text{LojasIntermediarias} \\
+  \text{TodasFaixas}          &\leftarrow \text{EcoEInter} \cap \text{LojasPremium} \\
+  \text{Resultado}            &\leftarrow \pi_{\text{nome, cnpj}}(\text{TodasFaixas} \bowtie \rel{Loja})
+}
+%------------- Subdomínio: Comércio e Finanças --------------------
+\consulta{8}{Quais lojas (nome e CNPJ) já tiveram pedidos concluídos com todas as formas de pagamento usadas na plataforma?}{%
+  \text{Concluidos}     &\leftarrow \sigma_{\text{status = `concluido'}}(\rel{Pedido}) \\
+  \text{LojasFormas}    &\leftarrow \pi_{\text{id\_loja, forma\_pagamento}}(\text{Concluidos}) \\
+  \text{Formas}         &\leftarrow \pi_{\text{forma\_pagamento}}(\text{Concluidos}) \\
+  \text{Todas}          &\leftarrow \text{LojasFormas} \div \text{Formas} \\
+  \text{Resultado}      &\leftarrow \pi_{\text{nome, cnpj}}(\text{Todas} \bowtie \rel{Loja})
+}
+
+\consulta{9}{Quais pedidos (exibindo \texttt{id\_pedido}, \texttt{id\_loja}, nome do cliente e \texttt{valor\_total}) geraram comissão ao entregador estritamente maior que a parcela repassada à loja?}{%
+  \text{DivisaoFiltrada} &\leftarrow \sigma_{\text{comissao\_entregador} > \text{parcela\_loja}}(\rel{Divisao\_Pagamento}) \\
+  \text{ComPedido}       &\leftarrow \text{DivisaoFiltrada} \bowtie \rel{Pedido} \\
+  \text{ComCliente}      &\leftarrow \text{ComPedido} \bowtie_{\text{id\_cliente = id\_pessoa}} \rel{Pessoa} \\
+  \text{Resultado}       &\leftarrow \pi_{\text{id\_pedido, id\_loja, nome, valor\_total}}(\text{ComCliente})
+}
+
+\consulta{10}{Quais pedidos tiveram valor total superior a R\$ 100,00 e receberam avaliação ruim da loja (nota 1 ou 2)?}{%
+  \text{PedidosCaros}     &\leftarrow \sigma_{\text{valor\_total} > 100}(\rel{Pedido}) \\
+  \text{AvaliacoesRuins}  &\leftarrow \sigma_{\text{nota} \leq 2}(\rel{Avaliacao\_Loja}) \\
+  \text{Resultado}        &\leftarrow \pi_{\text{id\_pedido, id\_loja, valor\_total, nota}}(\text{PedidosCaros} \bowtie \text{AvaliacoesRuins})
+}
+
+\consulta{11}{Quais pedidos já foram entregues, mas ainda não receberam a avaliação da loja, do entregador ou de ambos? Mostrar o identificador do pedido e do cliente.}{%
+  \text{Entregues}      &\leftarrow \pi_{\text{id\_pedido}}(\sigma_{\text{status = `entregue'}}(\rel{Entrega})) \\
+  \text{ComAvalLoja}    &\leftarrow \pi_{\text{id\_pedido}}(\rel{Avaliacao\_Loja}) \\
+  \text{ComAvalEntreg}  &\leftarrow \pi_{\text{id\_pedido}}(\rel{Avaliacao\_Entregador}) \\
+  \text{Completas}      &\leftarrow \text{ComAvalLoja} \cap \text{ComAvalEntreg} \\
+  \text{Pendentes}      &\leftarrow \text{Entregues} - \text{Completas} \\
+  \text{Resultado}      &\leftarrow \pi_{\text{id\_pedido, id\_cliente}}(\text{Pendentes} \bowtie \rel{Pedido})
+}
+
+\consulta{12}{Qual o pedido concluído de maior valor total?}{%
+  \text{Concluidos} &\leftarrow \sigma_{\text{status = `concluido'}}(\rel{Pedido}) \\
+  P_1 &\leftarrow \rho_{P_1}(\text{Concluidos}) \\
+  P_2 &\leftarrow \rho_{P_2}(\text{Concluidos}) \\
+  \text{Menores(id\_pedido)} &\leftarrow \pi_{P_1.\text{id\_pedido}}\big(\sigma_{P_1.\text{valor\_total} < P_2.\text{valor\_total}}(P_1 \times P_2)\big) \\
+  \text{Resultado}  &\leftarrow \pi_{\text{id\_pedido}}(\text{Concluidos}) - \text{Menores}
+}
+
+\consulta{13}{Quais clientes têm pelo menos um pedido concluído pago com Pix ou dinheiro e pelo menos um pago com cartão de crédito? Mostrar nome e e-mail.}{%
+  \text{Concluidos}       &\leftarrow \sigma_{\text{status = `concluido'}}(\rel{Pedido}) \\
+  \text{ClientesPix}      &\leftarrow \pi_{\text{id\_cliente}}(\sigma_{\text{forma\_pagamento = `pix'}}(\text{Concluidos})) \\
+  \text{ClientesDinheiro} &\leftarrow \pi_{\text{id\_cliente}}(\sigma_{\text{forma\_pagamento = `dinheiro'}}(\text{Concluidos})) \\
+  \text{ClientesCredito}  &\leftarrow \pi_{\text{id\_cliente}}(\sigma_{\text{forma\_pagamento = `cartao\_credito'}}(\text{Concluidos})) \\
+  \text{PixOuDinheiro}    &\leftarrow \text{ClientesPix} \cup \text{ClientesDinheiro} \\
+  \text{AmbasOpcoes}      &\leftarrow \text{PixOuDinheiro} \cap \text{ClientesCredito} \\
+  \text{Resultado}        &\leftarrow \pi_{\text{nome, email}}\big(\text{AmbasOpcoes} \bowtie_{\text{id\_cliente = id\_pessoa}} \rel{Pessoa}\big)
+}
+
+
+%------------- Subdomínio: Logística --------------------
+\consulta{14}{Quais rotas possuem duas entregas aceitas ou a caminho? Mostrar a rota, o entregador e as duas entregas.}{%
+  \text{Pendentes}   &\leftarrow \pi_{\text{id\_entrega, id\_rota}}\big(\sigma_{\text{status = `aceita'} \,\lor\, \text{status = `a\_caminho'}}(\rel{Entrega})\big) \\
+  E_1 &\leftarrow \rho_{E_1(\text{id\_entrega\_1, id\_rota\_1})}(\text{Pendentes}) \\
+  E_2 &\leftarrow \rho_{E_2(\text{id\_entrega\_2, id\_rota\_2})}(\text{Pendentes}) \\
+  \text{Pares}       &\leftarrow \sigma_{\text{id\_rota\_1 = id\_rota\_2} \,\land\, \text{id\_entrega\_1} < \text{id\_entrega\_2}}(E_1 \times E_2) \\
+  \text{Duplas}      &\leftarrow \rho_{\text{Duplas(id\_rota, id\_entrega\_1, id\_entrega\_2)}}\big(\pi_{\text{id\_rota\_1, id\_entrega\_1, id\_entrega\_2}}(\text{Pares})\big) \\
+  \text{Responsaveis}&\leftarrow \pi_{\text{id\_rota, id\_entregador}}(\rel{Rota}) \\
+  \text{Resultado}   &\leftarrow \pi_{\text{id\_rota, id\_entregador, id\_entrega\_1, id\_entrega\_2}}(\text{Duplas} \bowtie \text{Responsaveis})
+}
+
+\consulta{15}{Quais entregadores estão cadastrados e quais rotas abertas têm? Mostrar nome, tipo de veículo e rota, incluindo entregadores sem rota aberta.}{%
+  \text{EntregadoresPessoa} &\leftarrow \pi_{\text{id\_pessoa, nome, tipo\_veiculo}}(\rel{Entregador} \bowtie \rel{Pessoa}) \\
+  \text{RotasAbertas}       &\leftarrow \pi_{\text{id\_rota, id\_entregador}}\big(\sigma_{\text{encerrada\_em IS NULL}}(\rel{Rota})\big) \\
+  \text{ComRotas}          &\leftarrow \text{EntregadoresPessoa} \loj_{\text{id\_pessoa = id\_entregador}} \text{RotasAbertas} \\
+  \text{Resultado}         &\leftarrow \pi_{\text{nome, tipo\_veiculo, id\_rota}}(\text{ComRotas})
+}
+
+%------------- Subdomínio: Auditoria (Imutável) --------------------
+\consulta{16}{Quais pedidos foram aceitos pela loja, mas ainda não têm registro de pagamento? Mostrar pedido, loja e cliente.}{%
+  \text{Aceitos}          &\leftarrow \pi_{\text{id\_pedido}}\big(\sigma_{\text{status = `aceito'}}(\rel{Historico\_Pedido})\big) \\
+  \text{Pagos}            &\leftarrow \pi_{\text{id\_pedido}}\big(\sigma_{\text{status = `pago'}}(\rel{Historico\_Pedido})\big) \\
+  \text{AceitosNaoPagos}  &\leftarrow \text{Aceitos} - \text{Pagos} \\
+  \text{Resultado}        &\leftarrow \pi_{\text{id\_pedido, id\_loja, id\_cliente}}(\text{AceitosNaoPagos} \bowtie \rel{Pedido})
+}
+
+\consulta{17}{Quais entregas foram concluídas depois da previsão de entrega? Mostrar entrega, pedido, previsão e data real de entrega.}{%
+  \text{HistEntregues} &\leftarrow \sigma_{\text{status = `entregue'}}(\rel{Historico\_Entrega}) \\
+  \text{Entregues}     &\leftarrow \rho_{\text{Entregues(id\_entrega\_h, data\_entrega)}}\big(\pi_{\text{id\_entrega, data\_hora}}(\text{HistEntregues})\big) \\
+  \text{Previsoes}     &\leftarrow \pi_{\text{id\_entrega, id\_pedido, previsao\_entrega}}(\rel{Entrega}) \\
+  \text{Atrasadas}     &\leftarrow \text{Entregues} \bowtie_{\text{id\_entrega\_h = id\_entrega} \,\land\, \text{data\_entrega} > \text{previsao\_entrega}} \text{Previsoes} \\
+  \text{Resultado}     &\leftarrow \pi_{\text{id\_entrega, id\_pedido, previsao\_entrega, data\_entrega}}(\text{Atrasadas})
+}
+
+% ---------- Tabela de cobertura de operadores ----------
+\subsection*{Cobertura dos operadores}
+
+\begin{longtable}{>{\raggedright\arraybackslash}p{7.2cm} >{\raggedright\arraybackslash}p{6.3cm}}
+\caption{Operadores da álgebra relacional e consultas em que aparecem}
+\label{tab:cobertura-ar} \\
+\rowcolor{gray!30}
+\textbf{Operador} & \textbf{Consultas} \\
+\endfirsthead
+\rowcolor{gray!30}
+\textbf{Operador} & \textbf{Consultas} \\
+\endhead
+\multicolumn{2}{l}{\textit{Operações sobre conjuntos}} \\
+União ($\cup$)                          & 1, 13 \\
+Interseção ($\cap$)                     & 2, 7, 11, 13 \\
+Diferença ($-$)                         & 1, 4, 11, 12, 16 \\
+Produto cartesiano ($\times$)           & 12, 14 \\
+\multicolumn{2}{l}{\textit{Operações relacionais unárias}} \\
+Seleção ($\sigma$)                      & 1, 3, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17 \\
+Projeção ($\pi$)                        & 1 a 17 \\
+Renomeação ($\rho$)                     & 5, 6, 12, 14, 17 \\
+Atribuição ($\leftarrow$)               & 1 a 17 \\
+\multicolumn{2}{l}{\textit{Operações relacionais binárias}} \\
+Junção natural ($\bowtie$)              & 1, 2, 3, 4, 6, 7, 8, 9, 10, 11, 14, 15, 16 \\
+Junção theta (com condição)             & 6, 17 \\
+Equi-junção                             & 9, 13 \\
+Junção externa à esquerda               & 5, 15 \\
+Divisão ($\div$)                        & 2, 8 \\
+\end{longtable}
+
+\section{Modelo Físico: Tabelas, Carga e Verificação}
+
+Os três arquivos executáveis encontram-se na pasta \texttt{sql/} do pacote
+\texttt{grupo10.zip} e devem ser executados na ordem numerada:
+\texttt{01\_esquema.sql}, \texttt{02\_carga.sql} e \texttt{03\_verificacao.sql}.
+
+\subsection{Tabelas}
+O DDL completo está em \texttt{sql/01\_esquema.sql}, seguindo a
+modelagem lógica. O script cria os tipos enumerados e as tabelas,
+organizadas pelos cinco subdomínios, e executa do zero em um banco vazio. Todas
+as restrições seguem a convenção de nomes \texttt{pk\_}, \texttt{fk\_},
+\texttt{uq\_} e \texttt{ck\_}. Declaram-se chaves primárias, chaves estrangeiras
+com ação referencial explícita, \texttt{NOT NULL}, \texttt{UNIQUE} e
+\texttt{CHECK}. As ações referenciais escolhidas são:
+
+\begin{center}
+\begin{tabular}{p{4.6cm} p{3.4cm} p{6cm}}
+\hline
+\textbf{Tabelas} & \textbf{Ação} & \textbf{Justificativa} \\
+\hline
+\texttt{telefone}, \texttt{pessoa\_endereco}, \texttt{entregador},
+\texttt{cliente}, \texttt{lojista}, \texttt{produto}, \texttt{categoria},
+\texttt{produto\_categoria}
+& \texttt{CASCADE} (exclusão e atualização)
+& O registro só existe enquanto a entidade pai existe. \\
+Comércio e Finanças, Logística e Auditoria
+& \texttt{RESTRICT} (exclusão e atualização)
+& Preserva o histórico comercial, financeiro e de rastreamento. \\
+\texttt{cliente} $\to$ \texttt{pessoa\_endereco} (endereço atual)
+& \texttt{NO ACTION} na exclusão
+& Impede remover um endereço enquanto ele for o endereço atual do cliente. \\
+\hline
+\end{tabular}
+\end{center}
+
+O DDL implementa as regras declarativas: RN05, RN06/RR15, RN07, RN09/RR13,
+RN10/RR14, RR10 (verificação aritmética por \texttt{CHECK}) e parcialmente a
+RR03 (por chave estrangeira). As regras dinâmicas (RN02, RN04 automática, RN08,
+RN12 e RN13) serão implementadas por gatilhos em etapa posterior.
+
+\subsection{Carga de dados}
+O povoamento é feito por \texttt{sql/02\_carga.sql}, que insere as tabelas em
+ordem topológica, usa transações por subdomínio e uma semente fixa
+(\texttt{setseed(0.42)}) para que a carga seja reprodutível. A tabela
+\texttt{Pedido} recebe 200.000 linhas geradas por \texttt{generate\_series}, em
+lojas abertas, cobrindo todos os valores de \texttt{status\_pedido}. Subtotal e
+total são calculados antes da inserção, em tabelas temporárias, evitando
+atualizações em massa e o inchaço (\textit{bloat}) da tabela. As demais tabelas
+têm volumes menores, suficientes para as consultas retornarem resultados não
+vazios. Os volumes obtidos na carga determinística são:
+
+\begin{center}
+\begin{tabular}{l r l r}
+\hline
+\textbf{Tabela} & \textbf{Linhas} & \textbf{Tabela} & \textbf{Linhas} \\
+\hline
+\texttt{pessoa} & 300 & \texttt{item\_pedido} & 404.714 \\
+\texttt{endereco} & 330 & \texttt{divisao\_pagamento} & 28.539 \\
+\texttt{loja} & 120 & \texttt{entrega} & 51.315 \\
+\texttt{produto} & 600 & \texttt{historico\_pedido} & 656.757 \\
+\texttt{pedido} & 200.000 & \texttt{historico\_entrega} & 137.220 \\
+\hline
+\end{tabular}
+\end{center}
+
+Ao final da carga é executado o comando \texttt{ANALYZE}, cuja necessidade é
+explicada a seguir.
+
+\subsubsection{Carga de dados e (\texttt{ANALYZE})}
+
+Ao final do script \texttt{02\_carga.sql} foi incluído o comando global
+\texttt{ANALYZE;}, executado sobre todas as tabelas recém-povoadas e antes de
+qualquer consulta ou experimento de desempenho. Nessa operação, o PostgreSQL
+examina uma amostra de cada relação e grava nos catálogos do sistema a
+quantidade de páginas em disco (\texttt{relpages}), a estimativa de tuplas
+vivas (\texttt{reltuples}, em \texttt{pg\_class}) e, para cada coluna, a
+fração de nulos, os valores mais frequentes e o histograma de distribuição
+(\texttt{pg\_statistic}).
+
+Esse passo é indispensável antes de medir desempenho porque o planejador do
+PostgreSQL é baseado em custos (\textit{cost-based optimizer}). Para escolher
+entre varredura sequencial (\textit{Seq Scan}) e acesso por índice
+(\textit{Index Scan} ou \textit{Bitmap Index Scan}), e entre os algoritmos de
+junção \textit{Nested Loop}, \textit{Hash Join} e \textit{Merge Join}, ele
+precisa estimar a seletividade dos predicados e a cardinalidade dos resultados
+intermediários, e essas estimativas vêm das estatísticas dos catálogos.
+
+Sem o \texttt{ANALYZE} logo após a carga em massa (200.000 linhas em
+\texttt{Pedido} e os registros dependentes em \texttt{Item\_Pedido},
+\texttt{Entrega} e nas tabelas de histórico), o planejador recorre a
+estimativas padrão, baseadas apenas no tamanho físico das tabelas, e pode
+escolher planos subótimos. O \textit{autovacuum} também atualiza estatísticas,
+mas somente depois que um limiar de linhas alteradas é atingido e em momento
+imprevisível. Isso tornaria os tempos medidos dependentes do acaso e
+invalidaria a comparação entre as execuções. Executar o \texttt{ANALYZE}
+explicitamente garante que todas as medições partam do mesmo estado
+estatístico.
+
+\subsection{Verificação das restrições}
+O arquivo \texttt{sql/03\_verificacao.sql} reúne comandos de inserção,
+alteração e exclusão que demonstram o comportamento dos controles de
+integridade do DDL. Os testes não dependem de identificadores aleatórios
+fixos, e alguns cenários que demonstram a ação \texttt{CASCADE} são executados
+dentro de \texttt{BEGIN; ... ROLLBACK;}. Cada teste registra
+em comentário a regra da seção 2 verificada (RN/RR), o resultado esperado e a
+mensagem de erro devolvida pelo SGBD (\texttt{ERROR}, \texttt{DETAIL} e
+SQLSTATE), transcrita da execução no PostgreSQL 18.
+
+\section{Consultas em SQL}
+\label{sec:consultas-sql}
+
+Esta seção apresenta as consultas em SQL já testadas sobre os arquivos da E4
+(esquema em \texttt{01\_esquema.sql} e carga em \texttt{02\_carga.sql}, em PostgreSQL~18).
+Apresentamos 13 consultas, organizadas pelos subdomínios do esquema: Identidade e Contato,
+Catálogo, Comércio e Finanças, Logística e Auditoria.
+Para cada uma indicamos a pergunta, o ator, as tabelas envolvidas, e como respondemos em SQL
+\texttt{sql/04\_consultas.sql}. Quando a consulta tem versão em álgebra relacional
+(Seção~\ref{sec:consultas-ar}), o ator indica o número da consulta correspondente.
+Todas foram executadas em um banco criado do zero com o esquema e a carga acima e
+retornam ao menos uma linha.
+
+A Tabela~\ref{tab:cobertura-sql} relaciona os requisitos da etapa às consultas que os cobrem.
+
+\begin{table}[htbp]
+\centering
+\caption{Cobertura dos requisitos da E5 pelas consultas.}
+\label{tab:cobertura-sql}
+\begin{tabular}{@{}p{0.58\textwidth}p{0.34\textwidth}@{}}
+\toprule
+\textbf{Requisito} & \textbf{Consultas} \\
+\midrule
+Junção escrita de quatro formas distintas & 3 \\
+Junção interna (\texttt{INNER JOIN}) & 1, 2, 3, 5, 7, 8, 10, 11, 12 e 13 \\
+Junção externa à esquerda (\texttt{LEFT JOIN}) & 1 e 9 \\
+Junção externa à direita (\texttt{RIGHT JOIN}) & 4 \\
+Junção com condição theta & 12 \\
+\texttt{GROUP BY} com \texttt{HAVING} & 2, 8 e 9 \\
+Subconsulta correlacionada & 5, 6, 10, 11 e 13 \\
+Diferença & 7 (\texttt{EXCEPT}) e 11 (\texttt{NOT EXISTS}) \\
+Divisão & 6 \\
+Operadores de conjunto (\texttt{INTERSECT}, \texttt{EXCEPT}) & 7 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\Needspace{23\baselineskip}
+
+% ------------- Subdomínio: Identidade E Contato --------------------
+\subsection*{Identidade e Contato}
+
+\Needspace{20\baselineskip}
+\consultasql{1}{Quais são todos os clientes, com o logradouro e o número do seu endereço atual, incluindo os que ainda não escolheram um endereço?}{Atendimento /\allowbreak{} Operação}{\texttt{cliente}, \texttt{pessoa}, \texttt{endereco}}
+\noindent\begin{minipage}{\linewidth}
+\begin{lstlisting}
+SELECT c.id_pessoa,
+       p.nome,
+       e.logradouro,
+       e.numero
+  FROM cliente c
+INNER JOIN pessoa p
+        ON p.id_pessoa = c.id_pessoa
+ LEFT JOIN endereco e
+        ON e.id_endereco = c.id_endereco_atual
+ ORDER BY c.id_pessoa;
+\end{lstlisting}
+\end{minipage}
+
+\Needspace{21\baselineskip}
+\consultasql{2}{Quais endereços são compartilhados por mais de uma pessoa, e quantas pessoas estão vinculadas a cada um deles?}{Análise de dados /\allowbreak{} Suporte}{\texttt{endereco}, \texttt{pessoa\_\allowbreak{}endereco}}
+\noindent\begin{minipage}{\linewidth}
+\begin{lstlisting}
+SELECT e.id_endereco,
+       e.logradouro,
+       e.numero,
+       e.bairro,
+       COUNT(*) AS moradores
+  FROM endereco e
+INNER JOIN pessoa_endereco pe
+        ON pe.id_endereco = e.id_endereco
+ GROUP BY e.id_endereco, e.logradouro, e.numero, e.bairro
+HAVING COUNT(*) > 1
+ ORDER BY e.id_endereco;
+\end{lstlisting}
+\end{minipage}
+
+\Needspace{21\baselineskip}
+\consultasql{3}{Quais são os entregadores cadastrados (nome, e-mail e tipo de veículo)?}{Administração}{\texttt{pessoa}, \texttt{entregador}}
+\formasql{Forma 1: \texttt{INNER JOIN} ... \texttt{ON}}
+\noindent\begin{minipage}{\linewidth}
+\begin{lstlisting}
+SELECT p.id_pessoa,
+       p.nome,
+       p.email,
+       e.tipo_veiculo
+  FROM pessoa p
+INNER JOIN entregador e
+        ON e.id_pessoa = p.id_pessoa
+ ORDER BY p.id_pessoa;
+
+\end{lstlisting}
+\end{minipage}
+\Needspace{12\baselineskip}
+\formasql{Forma 2: \texttt{INNER JOIN} ... \texttt{USING}}
+\noindent\begin{minipage}{\linewidth}
+\begin{lstlisting}
+SELECT id_pessoa,
+       p.nome,
+       p.email,
+       e.tipo_veiculo
+  FROM pessoa p
+INNER JOIN entregador e
+     USING (id_pessoa)
+ ORDER BY id_pessoa;
+
+\end{lstlisting}
+\end{minipage}
+\Needspace{11\baselineskip}
+\formasql{Forma 3: \texttt{NATURAL JOIN}}
+\noindent\begin{minipage}{\linewidth}
+\begin{lstlisting}
+SELECT id_pessoa,
+       nome,
+       email,
+       tipo_veiculo
+  FROM pessoa
+NATURAL JOIN entregador
+ ORDER BY id_pessoa;
+
+\end{lstlisting}
+\end{minipage}
+\Needspace{11\baselineskip}
+\formasql{Forma 4: Produto cartesiano + seleção (\texttt{FROM} com vírgula e condição no \texttt{WHERE})}
+\noindent\begin{minipage}{\linewidth}
+\begin{lstlisting}
+SELECT p.id_pessoa,
+       p.nome,
+       p.email,
+       e.tipo_veiculo
+  FROM pessoa p,
+       entregador e
+ WHERE p.id_pessoa = e.id_pessoa
+ ORDER BY p.id_pessoa;
+\end{lstlisting}
+\end{minipage}
+\Needspace{21\baselineskip}
+
+% ------------- Subdomínio: Catálogo --------------------
+\subsection*{Catálogo}
+
+\Needspace{18\baselineskip}
+\consultasql{4}{Quais lojas possuem produtos cadastrados e quais ainda não possuem nenhum produto? Mostrar loja e produto, quando houver.}{Suporte (RF07)}{\texttt{produto}, \texttt{loja}}
+\noindent\begin{minipage}{\linewidth}
+\begin{lstlisting}
+SELECT l.id_loja,
+       l.nome AS nome_loja,
+       p.id_produto,
+       p.nome AS nome_produto
+  FROM produto AS p
+ RIGHT JOIN loja AS l
+         ON l.id_loja = p.id_loja
+ ORDER BY l.id_loja, p.id_produto;
+\end{lstlisting}
+\end{minipage}
+
+\Needspace{28\baselineskip}
+\consultasql{5}{Quais produtos ativos possuem preço acima da média dos preços dos produtos da mesma loja? Mostrar loja, produto, preço e média.}{Lojista /\allowbreak{} Análise de precificação (RF07)}{\texttt{produto}, \texttt{loja}}
+\noindent\begin{minipage}{\linewidth}
+\begin{lstlisting}
+SELECT l.id_loja,
+       l.nome AS nome_loja,
+       p.id_produto,
+       p.nome AS nome_produto,
+       p.preco,
+       (
+           SELECT ROUND(AVG(p2.preco), 2)
+             FROM produto AS p2
+            WHERE p2.id_loja = p.id_loja
+       ) AS media_preco_loja
+  FROM produto AS p
+INNER JOIN loja AS l
+        ON l.id_loja = p.id_loja
+ WHERE p.ativo = TRUE
+   AND p.preco > (
+           SELECT AVG(p2.preco)
+             FROM produto AS p2
+            WHERE p2.id_loja = p.id_loja
+       )
+ ORDER BY l.id_loja, p.preco DESC;
+\end{lstlisting}
+\end{minipage}
+\Needspace{30\baselineskip}
+
+% ------------- Subdomínio: Comércio E Finanças --------------------
+\subsection*{Comércio e Finanças}
+
+\Needspace{27\baselineskip}
+\consultasql{6}{Quais lojas (nome e CNPJ) já tiveram pedidos concluídos com todas as formas de pagamento usadas na plataforma?}{Administração financeira /\allowbreak{} Comercial (Consulta 8 da E3, RF10)}{\texttt{loja}, \texttt{pedido}}
+\noindent\begin{minipage}{\linewidth}
+\begin{lstlisting}
+SELECT l.id_loja,
+       l.nome,
+       l.cnpj
+  FROM loja l
+ WHERE NOT EXISTS (
+           SELECT 1
+             FROM (SELECT DISTINCT forma_pagamento
+                     FROM pedido
+                    WHERE status = 'concluido') formas
+            WHERE NOT EXISTS (
+                      SELECT 1
+                        FROM pedido p
+                       WHERE p.id_loja = l.id_loja
+                         AND p.status = 'concluido'
+                         AND p.forma_pagamento = formas.forma_pagamento
+                  )
+       )
+ ORDER BY l.id_loja;
+\end{lstlisting}
+\end{minipage}
+
+\Needspace{25\baselineskip}
+\consultasql{7}{Quais pedidos já foram entregues, mas ainda não receberam a avaliação da loja, do entregador ou de ambos? Mostrar o identificador do pedido e do cliente.}{Engajamento /\allowbreak{} Pós-venda (Consulta 11 da E3, RF08/\allowbreak{}RN13)}{\texttt{entrega}, \texttt{avaliacao\_\allowbreak{}loja}, \texttt{avaliacao\_\allowbreak{}entregador}, \texttt{pedido}}
+\noindent\begin{minipage}{\linewidth}
+\begin{lstlisting}
+SELECT p.id_pedido,
+       p.id_cliente
+  FROM (
+           SELECT e.id_pedido
+             FROM entrega e
+            WHERE e.status = 'entregue'
+           EXCEPT
+           (
+               SELECT al.id_pedido FROM avaliacao_loja al
+               INTERSECT
+               SELECT ae.id_pedido FROM avaliacao_entregador ae
+           )
+       ) pendentes
+INNER JOIN pedido p
+        ON p.id_pedido = pendentes.id_pedido
+ ORDER BY p.id_pedido;
+\end{lstlisting}
+\end{minipage}
+
+\Needspace{23\baselineskip}
+\consultasql{8}{Quais lojas acumularam repasse líquido total (soma de \texttt{parcela\_\allowbreak{}loja} nas divisões de pagamento) superior a R\$~15.000,00 em pedidos concluídos, e qual a quantidade de pedidos e o ticket médio de cada uma?}{Administração financeira /\allowbreak{} Lojista (RN05)}{\texttt{loja}, \texttt{pedido}, \texttt{divisao\_\allowbreak{}pagamento}}
+\noindent\begin{minipage}{\linewidth}
+\begin{lstlisting}
+SELECT l.id_loja,
+       l.nome,
+       COUNT(dp.id_pedido) AS qtd_pedidos,
+       SUM(dp.parcela_loja) AS repasse_total_loja,
+       ROUND(AVG(dp.valor_total), 2) AS ticket_medio
+  FROM loja l
+INNER JOIN pedido p
+        ON p.id_loja = l.id_loja
+INNER JOIN divisao_pagamento dp
+        ON dp.id_pedido = p.id_pedido
+ WHERE p.status = 'concluido'
+ GROUP BY l.id_loja, l.nome
+HAVING SUM(dp.parcela_loja) > 15000.00
+ ORDER BY repasse_total_loja DESC, l.id_loja;
+\end{lstlisting}
+\end{minipage}
+\Needspace{24\baselineskip}
+
+% ------------- Subdomínio: Logística --------------------
+\subsection*{Logística}
+
+\Needspace{21\baselineskip}
+\consultasql{9}{Quais rotas possuem menos de duas entregas vinculadas?}{Operação logística (RN02/\allowbreak{}RR02)}{\texttt{rota}, \texttt{entrega}}
+\noindent\begin{minipage}{\linewidth}
+\begin{lstlisting}
+SELECT r.id_rota,
+       r.id_entregador,
+       r.encerrada_em,
+       COUNT(e.id_entrega) AS total_entregas,
+       2 - COUNT(e.id_entrega) AS vagas
+  FROM rota AS r
+ LEFT JOIN entrega AS e
+        ON e.id_rota = r.id_rota
+ GROUP BY r.id_rota, r.id_entregador, r.encerrada_em
+HAVING COUNT(e.id_entrega) < 2
+ ORDER BY r.id_rota;
+\end{lstlisting}
+\end{minipage}
+
+\Needspace{24\baselineskip}
+\consultasql{10}{Quais entregadores têm entregas ativas atrasadas?}{Operação logística (apoio à RN03/\allowbreak{}RR05)}{\texttt{entregador}, \texttt{pessoa}, \texttt{rota}, \texttt{entrega}}
+\noindent\begin{minipage}{\linewidth}
+\begin{lstlisting}
+SELECT en.id_pessoa AS id_entregador,
+       p.nome
+  FROM entregador AS en
+INNER JOIN pessoa AS p
+        ON p.id_pessoa = en.id_pessoa
+ WHERE EXISTS (
+           SELECT 1
+             FROM rota AS r
+           INNER JOIN entrega AS e
+                   ON e.id_rota = r.id_rota
+            WHERE r.id_entregador = en.id_pessoa
+              AND e.status IN ('aceita', 'a_caminho')
+              AND e.previsao_entrega < CURRENT_TIMESTAMP
+       )
+ ORDER BY en.id_pessoa;
+\end{lstlisting}
+\end{minipage}
+\Needspace{27\baselineskip}
+
+% ------------- Subdomínio: Auditoria --------------------
+\subsection*{Auditoria}
+
+\Needspace{24\baselineskip}
+\consultasql{11}{Quais pedidos foram aceitos pela loja, mas ainda não têm registro de pagamento? Mostrar pedido, loja e cliente.}{Operação /\allowbreak{} Administração financeira (Consulta 16 da E3, RF05/\allowbreak{}RN04)}{\texttt{historico\_\allowbreak{}pedido}, \texttt{pedido}}
+\noindent\begin{minipage}{\linewidth}
+\begin{lstlisting}
+SELECT p.id_pedido,
+       p.id_loja,
+       p.id_cliente,
+       hp_aceito.data_hora AS aceito_em
+  FROM historico_pedido hp_aceito
+INNER JOIN pedido p
+        ON p.id_pedido = hp_aceito.id_pedido
+ WHERE hp_aceito.status = 'aceito'
+   AND NOT EXISTS (
+           SELECT 1
+             FROM historico_pedido hp_pago
+            WHERE hp_pago.id_pedido = hp_aceito.id_pedido
+              AND hp_pago.status = 'pago'
+       )
+ ORDER BY hp_aceito.data_hora DESC, p.id_pedido;
+\end{lstlisting}
+\end{minipage}
+
+\Needspace{21\baselineskip}
+\consultasql{12}{Quais entregas foram concluídas depois da previsão de entrega? Mostrar entrega, pedido, previsão e data real de entrega.}{Operação logística /\allowbreak{} Auditoria de SLA (Consulta 17 da E3, RF06/\allowbreak{}RN04)}{\texttt{historico\_\allowbreak{}entrega}, \texttt{entrega}}
+\noindent\begin{minipage}{\linewidth}
+\begin{lstlisting}[basicstyle=\ttfamily\scriptsize]
+SELECT e.id_entrega,
+       e.id_pedido,
+       e.previsao_entrega,
+       he.data_hora AS data_entrega,
+       ROUND(EXTRACT(EPOCH FROM (he.data_hora - e.previsao_entrega)) / 60.0, 2) AS atraso_minutos
+  FROM historico_entrega he
+INNER JOIN entrega e
+        ON e.id_entrega = he.id_entrega
+       AND he.data_hora > e.previsao_entrega
+ WHERE he.status = 'entregue'
+ ORDER BY atraso_minutos DESC, e.id_entrega;
+\end{lstlisting}
+\end{minipage}
+
+\Needspace{32\baselineskip}
+\consultasql{13}{Quais pedidos concluídos tiveram tempo total entre \texttt{'solicitado'} e \texttt{'concluido'} superior ao tempo médio de conclusão dos pedidos da mesma loja?}{Administração /\allowbreak{} Auditoria operacional (RF05/\allowbreak{}RF10/\allowbreak{}RN04)}{\texttt{pedido}, \texttt{historico\_\allowbreak{}pedido}}
+\noindent\begin{minipage}{\linewidth}
+\begin{lstlisting}[basicstyle=\ttfamily\scriptsize]
+SELECT p.id_pedido,
+       p.id_loja,
+       hp_ini.data_hora AS solicitado_em,
+       hp_fim.data_hora AS concluido_em,
+       ROUND(EXTRACT(EPOCH FROM (hp_fim.data_hora - hp_ini.data_hora)) / 60.0, 2) AS duracao_total_minutos
+  FROM pedido p
+INNER JOIN historico_pedido hp_ini
+        ON hp_ini.id_pedido = p.id_pedido
+       AND hp_ini.status = 'solicitado'
+INNER JOIN historico_pedido hp_fim
+        ON hp_fim.id_pedido = p.id_pedido
+       AND hp_fim.status = 'concluido'
+ WHERE EXTRACT(EPOCH FROM (hp_fim.data_hora - hp_ini.data_hora)) > (
+           SELECT AVG(EXTRACT(EPOCH FROM (hp2_fim.data_hora - hp2_ini.data_hora)))
+             FROM pedido p2
+           INNER JOIN historico_pedido hp2_ini
+                   ON hp2_ini.id_pedido = p2.id_pedido
+                  AND hp2_ini.status = 'solicitado'
+           INNER JOIN historico_pedido hp2_fim
+                   ON hp2_fim.id_pedido = p2.id_pedido
+                  AND hp2_fim.status = 'concluido'
+            WHERE p2.id_loja = p.id_loja
+       )
+ ORDER BY duracao_total_minutos DESC, p.id_pedido;
+\end{lstlisting}
+\end{minipage}
+
+% =====================================================================
+% Seção 7 (Modelo Físico, Parte 2). Nesta entrega (E5) entra só o item 7.1;
+% os itens 7.2 e 7.3 (gatilhos) entram na E6. Ajuste o título se o modelo diferir.
+% =====================================================================
+\section{Modelo Físico (Parte 2): Visões e Gatilhos}
+\label{sec:modelo-fisico-2}
+
+\subsection{Visões}
+\label{sec:visoes}
+
+Definimos 5 visões, uma para cada subdomínio do esquema, destinadas aos usuários e
+às aplicações que acessam o banco de dados. Para cada visão indicamos o ator a que se
+destina, o objetivo (por que a visão o ajuda), a análise de atualizabilidade e o comando
+\texttt{CREATE VIEW}, que também consta de \texttt{sql/05\_visoes.sql}.
+
+Na análise de atualizabilidade seguimos o critério do PostgreSQL para visões
+automaticamente atualizáveis: a consulta deve ter uma única tabela (ou visão) no
+\texttt{FROM} e não pode usar \texttt{DISTINCT}, \texttt{GROUP BY}, \texttt{HAVING},
+funções de agregação, funções de janela nem operadores de conjunto
+(\texttt{UNION}, \texttt{INTERSECT}, \texttt{EXCEPT}).
+Duas das visões são atualizáveis (Visões 1 e 2) e três são somente leitura
+(Visões 3, 4 e 5), pois dependem de junções, agregações ou \texttt{UNION ALL}.
+A Tabela~\ref{tab:resumo-visoes} resume o conjunto.
+
+\begin{table}[htbp]
+\centering
+\caption{Resumo das visões definidas.}
+\label{tab:resumo-visoes}
+\begin{tabular}{@{}cp{0.34\textwidth}p{0.30\textwidth}c@{}}
+\toprule
+\textbf{Nº} & \textbf{Visão} & \textbf{Ator} & \textbf{Atualizável?} \\
+\midrule
+1 & \texttt{vw\_\allowbreak{}contato\_\allowbreak{}pessoa} & Atendimento e telas de contato & Sim \\
+2 & \texttt{vw\_\allowbreak{}produtos\_\allowbreak{}ativos} & Aplicação do catálogo & Sim \\
+3 & \texttt{vw\_\allowbreak{}resumo\_\allowbreak{}financeiro\_\allowbreak{}loja} & Lojista e administração financeira & Não \\
+4 & \texttt{vw\_\allowbreak{}painel\_\allowbreak{}rotas\_\allowbreak{}logistica} & Operação e gestão de Logística & Não \\
+5 & \texttt{vw\_\allowbreak{}auditoria\_\allowbreak{}linha\_\allowbreak{}tempo\_\allowbreak{}pedido} & Clientes, lojistas, entregadores e auditoria & Não \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\Needspace{20\baselineskip}
+
+% ------------- Subdomínio: Identidade E Contato --------------------
+\subsubsection*{Identidade e Contato}
+
+\Needspace{17\baselineskip}
+\visaosql{1}{\texttt{vw\_\allowbreak{}contato\_\allowbreak{}pessoa}}{Equipe de atendimento e telas da aplicação que exibem dados de contato}{Expõe apenas identificador, nome e e-mail da pessoa, ocultando o CPF (dado pessoal sensível, seguindo o princípio da minimização de dados da LGPD). Com permissões restritas à visão, o ator consulta e corrige dados de contato sem acessar o CPF.}{Sim (automaticamente atualizável para \texttt{UPDATE} e \texttt{DELETE}, com restrição para \texttt{INSERT}). A consulta possui exatamente uma tabela no \texttt{FROM} (pessoa), sem junções, \texttt{DISTINCT}, \texttt{GROUP BY} ou agregações, e todas as colunas são referências diretas. \texttt{UPDATE} e \texttt{DELETE} funcionam normalmente respeitando \texttt{CHECK} e \texttt{UNIQUE}; porém, \texttt{INSERT} falha na tabela-base porque a coluna obrigatória cpf (\texttt{NOT NULL}) não integra a visão.}
+\noindent\begin{minipage}{\linewidth}
+\begin{lstlisting}
+CREATE OR REPLACE VIEW vw_contato_pessoa AS
+SELECT p.id_pessoa,
+       p.nome,
+       p.email
+  FROM pessoa p;
+\end{lstlisting}
+\end{minipage}
+\Needspace{24\baselineskip}
+
+% ------------- Subdomínio: Catálogo --------------------
+\subsubsection*{Catálogo}
+
+\Needspace{21\baselineskip}
+\visaosql{2}{\texttt{vw\_\allowbreak{}produtos\_\allowbreak{}ativos}}{Aplicação do catálogo /\allowbreak{} usuário responsável por consultar os produtos disponíveis de uma loja}{Expor somente os produtos ativos com suas informações principais, permitindo que a aplicação monte a listagem de produtos disponíveis sem repetir o filtro ativo = \texttt{TRUE} (RF07).}{Sim (automaticamente atualizável). A visão seleciona dados de uma única tabela no \texttt{FROM} (produto), sem junções, \texttt{GROUP BY}, \texttt{DISTINCT} ou agregações. O PostgreSQL permite \texttt{INSERT}, \texttt{UPDATE} e \texttt{DELETE} respeitando as restrições da tabela-base, e a cláusula \texttt{WITH LOCAL CHECK OPTION} impede que uma operação pela visão torne o produto invisível (ex.: alterar ativo para \texttt{FALSE}).}
+\noindent\begin{minipage}{\linewidth}
+\begin{lstlisting}
+CREATE OR REPLACE VIEW vw_produtos_ativos AS
+SELECT id_loja,
+       id_produto,
+       nome,
+       descricao,
+       preco,
+       ativo
+  FROM produto
+ WHERE ativo = TRUE
+WITH LOCAL CHECK OPTION;
+\end{lstlisting}
+\end{minipage}
+\Needspace{31\baselineskip}
+
+% ------------- Subdomínio: Comércio E Finanças --------------------
+\subsubsection*{Comércio e Finanças}
+
+\Needspace{28\baselineskip}
+\visaosql{3}{\texttt{vw\_\allowbreak{}resumo\_\allowbreak{}financeiro\_\allowbreak{}loja}}{Lojista e administração financeira da plataforma (painel de faturamento, repasses e reputação por loja)}{Consolida por loja a quantidade de pedidos concluídos, o faturamento bruto (\texttt{valor\_\allowbreak{}total}), o total líquido repassado à loja (\texttt{parcela\_\allowbreak{}loja}), o total de comissões de entrega (\texttt{comissao\_\allowbreak{}entregador}), a receita retida pela plataforma (\texttt{taxa\_\allowbreak{}plataforma}) e a média de avaliações recebidas pela loja (RF08, RF09, RF10, RN05, RN06), evitando que o consumidor reescreva múltiplas junções e agregações.}{Não. A definição combina quatro tabelas no \texttt{FROM} (loja, pedido, \texttt{divisao\_\allowbreak{}pagamento} e \texttt{avaliacao\_\allowbreak{}loja}), utiliza \texttt{GROUP BY} e funções de agregação (\texttt{COUNT}, \texttt{SUM}, \texttt{AVG}, \texttt{COALESCE}). No PostgreSQL, \texttt{is\_\allowbreak{}updatable} = \texttt{NO}; inserções e alterações devem ser feitas nas tabelas-base.}
+\noindent\begin{minipage}{\linewidth}
+\begin{lstlisting}
+CREATE OR REPLACE VIEW vw_resumo_financeiro_loja AS
+SELECT l.id_loja,
+       l.nome AS nome_loja,
+       COUNT(dp.id_pedido) AS pedidos_concluidos,
+       COALESCE(SUM(dp.valor_total), 0.00) AS faturamento_bruto,
+       COALESCE(SUM(dp.parcela_loja), 0.00) AS repasse_total_loja,
+       COALESCE(SUM(dp.comissao_entregador), 0.00) AS total_comissao_entregadores,
+       COALESCE(SUM(dp.taxa_plataforma), 0.00) AS receita_plataforma,
+       ROUND(AVG(al.nota), 2) AS media_avaliacao_loja
+  FROM loja l
+  LEFT JOIN pedido p
+         ON p.id_loja = l.id_loja
+        AND p.status = 'concluido'
+  LEFT JOIN divisao_pagamento dp
+         ON dp.id_pedido = p.id_pedido
+  LEFT JOIN avaliacao_loja al
+         ON al.id_pedido = p.id_pedido
+ GROUP BY l.id_loja, l.nome;
+\end{lstlisting}
+\end{minipage}
+\Needspace{43\baselineskip}
+
+% ------------- Subdomínio: Logística --------------------
+\subsubsection*{Logística}
+
+\Needspace{40\baselineskip}
+\visaosql{4}{\texttt{vw\_\allowbreak{}painel\_\allowbreak{}rotas\_\allowbreak{}logistica}}{Operação /\allowbreak{} gestor de Logística (painel de acompanhamento de rotas)}{Centralizar o painel operacional das rotas com dados do entregador, total de entregas vinculadas, entregas ativas, entregas atrasadas e vagas disponíveis segundo a RN02/\allowbreak{}RR02 (máximo de duas entregas por rota, inclusive concluídas).}{Não. A definição combina múltiplas tabelas no \texttt{FROM} (rota, entregador, pessoa, entrega), utiliza \texttt{GROUP BY} e funções de agregação (\texttt{COUNT} e \texttt{COUNT FILTER}) além de coluna calculada (\texttt{CASE} para vagas). No PostgreSQL, \texttt{is\_\allowbreak{}updatable} = \texttt{NO}; escritas devem ser realizadas diretamente nas tabelas-base.}
+\noindent\begin{minipage}{\linewidth}
+\begin{lstlisting}
+CREATE OR REPLACE VIEW vw_painel_rotas_logistica AS
+SELECT r.id_rota,
+       r.id_entregador,
+       p.nome AS nome_entregador,
+       en.tipo_veiculo,
+       r.criada_em,
+       r.encerrada_em,
+       COUNT(e.id_entrega) AS total_entregas,
+       COUNT(e.id_entrega) FILTER (
+           WHERE e.status IN ('aceita', 'a_caminho')
+       ) AS entregas_ativas,
+       COUNT(e.id_entrega) FILTER (
+           WHERE e.status IN ('aceita', 'a_caminho')
+             AND e.previsao_entrega < CURRENT_TIMESTAMP
+       ) AS entregas_atrasadas,
+       CASE
+           WHEN r.encerrada_em IS NULL THEN GREATEST(0, 2 - COUNT(e.id_entrega))
+           ELSE 0
+       END AS vagas
+  FROM rota AS r
+INNER JOIN entregador AS en
+        ON en.id_pessoa = r.id_entregador
+INNER JOIN pessoa AS p
+        ON p.id_pessoa = en.id_pessoa
+  LEFT JOIN entrega AS e
+         ON e.id_rota = r.id_rota
+ GROUP BY r.id_rota,
+          r.id_entregador,
+          p.nome,
+          en.tipo_veiculo,
+          r.criada_em,
+          r.encerrada_em;
+\end{lstlisting}
+\end{minipage}
+\Needspace{36\baselineskip}
+
+% ------------- Subdomínio: Auditoria --------------------
+\subsubsection*{Auditoria}
+
+\Needspace{33\baselineskip}
+\visaosql{5}{\texttt{vw\_\allowbreak{}auditoria\_\allowbreak{}linha\_\allowbreak{}tempo\_\allowbreak{}pedido}}{Cliente, Lojista, Entregador e Administração /\allowbreak{} Auditoria do Sistema}{Consolidar, em uma única linha do tempo cronológica, os marcos do ciclo comercial (\texttt{historico\_\allowbreak{}pedido}) e do ciclo logístico (\texttt{historico\_\allowbreak{}entrega}) associados a cada pedido, permitindo consultar o rastreio completo passo a passo sem reescrever junções e uniões entre os dois subdomínios (RF05, RN04).}{Não. A definição utiliza o operador de conjunto \texttt{UNION ALL}, combina múltiplas tabelas no \texttt{FROM} com junções internas (\texttt{INNER JOIN}) e projeta colunas derivadas por literais e conversões de tipo (\texttt{dominio\_\allowbreak{}evento}, \texttt{status\_\allowbreak{}evento}), fazendo com que \texttt{is\_\allowbreak{}updatable} = \texttt{NO} no PostgreSQL. Além disso, pela regra de negócio (RN08, RR11), as tabelas de auditoria são estritamente append-only e imutáveis, devendo ser alimentadas exclusivamente pelos gatilhos de transição de estado.}
+\noindent\begin{minipage}{\linewidth}
+\begin{lstlisting}
+CREATE OR REPLACE VIEW vw_auditoria_linha_tempo_pedido AS
+SELECT p.id_pedido,
+       p.id_loja,
+       p.id_cliente,
+       'COMERCIAL'::VARCHAR(15) AS dominio_evento,
+       hp.status::TEXT          AS status_evento,
+       hp.data_hora
+  FROM historico_pedido hp
+INNER JOIN pedido p
+        ON p.id_pedido = hp.id_pedido
+
+UNION ALL
+
+SELECT e.id_pedido,
+       p.id_loja,
+       p.id_cliente,
+       'LOGISTICO'::VARCHAR(15) AS dominio_evento,
+       he.status::TEXT          AS status_evento,
+       he.data_hora
+  FROM historico_entrega he
+INNER JOIN entrega e
+        ON e.id_entrega = he.id_entrega
+INNER JOIN pedido p
+        ON p.id_pedido = e.id_pedido;
+\end{lstlisting}
+\end{minipage}
+
+\newpage
+\appendix
+\section{Declaração de Uso de Ferramentas de IA}
+
+\begin{longtable}{>{\raggedright\arraybackslash}p{3.2cm} >{\raggedright\arraybackslash}p{3cm} >{\raggedright\arraybackslash}p{8.3cm}}
+\toprule
+\textbf{Seção do trabalho} & \textbf{Ferramenta} & \textbf{Para quê e o que foi revisado pela equipe} \\
+\midrule
+\endfirsthead
+
+\toprule
+\textbf{Seção do trabalho} & \textbf{Ferramenta} & \textbf{Para quê e o que foi revisado pela equipe} \\
+\midrule
+\endhead
+
+\midrule
+\multicolumn{3}{r}{\emph{Continua na próxima página}} \\
+\endfoot
+
+\bottomrule
+\endlastfoot
+
+1. Introdução & Claude (Anthropic) & Revisão do texto que a equipe já havia escrito, com sugestões de correção, corrigir pontuação, remover uma frase de enchimento e alinhar paragrafos. A equipe leu cada sugestão e aplicou as que concordou. \\
+\addlinespace
+
+2.1 Requisitos do sistema & Claude (Anthropic) & Apontou requisitos com regras embutidas (RF03, RF05 e RF08). A equipe decidiu manter nos requisitos só a funcionalidade e mover as condições para regras de negócio. \\
+\addlinespace
+
+2.2 Regras de negócio & Claude (Anthropic) & Análise da coerência da coluna ``onde será implementada'' e sugestão das novas regras RN12 e RN13, além da separação de RN10 e RN11. A equipe discutiu cada ponto e tomou as decisões finais: RN02 como restrição no DDL usando uma coluna de posição, RN07 como restrição no DDL com chaves estrangeiras compostas, RN05 reformulada como restrição de soma e RN10/RN11 separadas. \\
+\addlinespace
+
+2.3 DER: levantamento de entidades e relacionamentos & Gemini (Google) e Claude (Anthropic) & O Gemini nos apoiou no levantamento inicial de entidades e cardinalidades. O Claude pesquisou na web campos baseados no iFood para serem usados como referência. Para cada ponto apresentado pelas LLM's respondemos cada questão com base no funcionamento que esperamos para o sistema e decidimos todos os pontos. \\
+2.3.1 Esquema relacional & Claude (Anthropic) & Proposta de atributos de todas as entidades, com pesquisa de campos de endereço, pedido e divisão do pagamento inspirados no iFood, e rascunho do esquema em LaTeX. \\
+2.3.3 Restrições fora do DER e do modelo lógico & Claude (Anthropic) & Nós deu uma primeira lista com 36 restrições, classificadas por mecanismo (CHECK, gatilho, gatilho adiado e aplicação). Reduzimos e reestruturamos a lista para 15 itens, agrupados por mecanismo de implementação. \\
+2.4 Normalização & Claude (Anthropic) & Levantamento das dependências funcionais, identificação das relações fora da 3FN, e rascunho do texto. Após esse levantamento revisamos e ajustamos a justificativa da forma normal de Endereco e as desnormalizações propositais. \\
+3. Consultas em álgebra relacional & Claude (Anthropic) &  Claude ajudou a redigir e a revisar a lógica de cada consulta contra o esquema da E2, apontou erros  e formatou o código LaTeX. \\
+4. Modelo físico (E4) &
+Antigravity / Google Gemini &
+Ajudou na união dos scripts dos cinco subdomínios (Identidade e Contato, Catálogo, Comércio e Finanças, Logística e Auditoria) nos arquivos \texttt{01\_esquema.sql}, \texttt{02\_carga.sql} e \texttt{03\_verificacao.sql}. Ajudou a padronizar os nomes de restrições (\texttt{uq\_*}, \texttt{ck\_*}), remoção dos testes que dependiam
+de gatilhos reservados para a E6 . Realizou ajustes na carga usando uma semente determinística (\texttt{setseed(0.42)}), cálculo prévio dos totais em tabelas temporárias para evitar \textit{bloat},
+e com que a quantidade de dados como CEPs, pedidos, entregas, rotas, divisões e avaliações estivessem de acordo com o proposto para o sistema. \\
+\hline
+5. Modelo físico (E4) &
+Claude (Anthropic) &
+Nos ajudou na revisão do texto sobre o \texttt{ANALYZE}. \\
+6 e 7.1. Consultas em SQL e Visões (E5) &
+Antigravity / Google Gemini e Claude (Anthropic) &
+Apoiaram na revisão e padronização dos scripts \texttt{04\_consultas.sql} e \texttt{05\_visoes.sql} dos cinco subdomínios, na validação das consultas e visões para cobrirem os requisitos da E5, e na formatação das seções correspondentes em LaTeX. \\
+Formatação do relatório & Claude (Anthropic) & Geração do código LaTeX. \\
+\end{longtable}
+
+
+\end{document}

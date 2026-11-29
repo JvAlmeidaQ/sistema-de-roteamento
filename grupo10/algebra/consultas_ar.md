@@ -104,10 +104,12 @@
 
 ## Consulta 9
 
-**Pergunta:** Quais pedidos (exibindo id_pedido e valor_total) geraram comissão ao entregador estritamente maior que a parcela repassada à loja?
+**Pergunta:** Quais pedidos (exibindo `id_pedido`, `id_loja`, nome do cliente e `valor_total`) geraram comissão ao entregador estritamente maior que a parcela repassada à loja?
 
 1. **DivisaoFiltrada** ← σ_comissao_entregador > parcela_loja(`Divisao_Pagamento`)
-2. **Resultado** ← π_id_pedido, valor_total(**DivisaoFiltrada**)
+2. **ComPedido** ← **DivisaoFiltrada** ⋈ `Pedido`
+3. **ComCliente** ← **ComPedido** ⋈_(id_cliente = id_pessoa) `Pessoa`
+4. **Resultado** ← π_id_pedido, id_loja, nome, valor_total(**ComCliente**)
 
 ## Consulta 10
 
@@ -135,7 +137,7 @@
 1. **Concluidos** ← σ_status = 'concluido'(`Pedido`)
 2. P_1 ← ρ_P_1(**Concluidos**)
 3. P_2 ← ρ_P_2(**Concluidos**)
-4. **Menores** ← ρ_id_pedido(π_P_1.id_pedido(σ_P_1.valor_total < P_2.valor_total(P_1 × P_2)))
+4. **Menores(id_pedido)** ← π_P_1.id_pedido(σ_P_1.valor_total < P_2.valor_total(P_1 × P_2))
 5. **Resultado** ← π_id_pedido(**Concluidos**) − **Menores**
 
 ## Consulta 13
@@ -210,8 +212,10 @@
 | Produto cartesiano        | 12, 14                                        |
 | Seleção                   | 1, 3, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17 |
 | Projeção                  | 1 a 17                                        |
-| Junção natural            | 1, 2, 3, 4, 6, 7, 8, 10, 11, 14, 15, 16       |
+| Renomeação (ρ)            | 5, 6, 12, 14, 17                              |
+| Atribuição (←)            | 1 a 17                                        |
+| Junção natural            | 1, 2, 3, 4, 6, 7, 8, 9, 10, 11, 14, 15, 16    |
 | Junção theta              | 6, 17                                         |
-| Equi-junção               | 13                                            |
+| Equi-junção               | 9, 13                                         |
 | Junção externa à esquerda | 5, 15                                         |
 | Divisão                   | 2, 8                                          |

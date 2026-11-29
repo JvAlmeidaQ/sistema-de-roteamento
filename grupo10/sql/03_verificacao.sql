@@ -1,3 +1,12 @@
+-- =================================================================================
+-- VERIFICAÇÃO DAS RESTRIÇÕES DE INTEGRIDADE (DDL) — ENTREGA E4 (SEÇÃO 5.3)
+-- SGBD: PostgreSQL 18 (as mensagens literais de RESTRICT transcritas nos
+-- comentários correspondem à saída do PostgreSQL 18, que difere do texto
+-- exibido nas versões 14 a 16).
+-- Pré-requisito: 01_esquema.sql e 02_carga.sql.
+-- Executar SEM ON_ERROR_STOP: os testes de rejeição geram erro intencionalmente.
+-- =================================================================================
+
 -- ---------------------------------------------------------------------------------
 -- RN10 / RR14: O CPF deve conter apenas números e ter exatamente 11 dígitos.
 -- Resultado esperado: O banco deve rejeitar a inserção, pois viola a check constraint
@@ -1144,3 +1153,77 @@ WHERE id_entrega = 1;
 -- ERRO DO BANCO:
 -- ERROR:  update or delete on table "entrega" violates RESTRICT setting of foreign key constraint "fk_historico_entrega_entrega" on table "historico_entrega"
 -- DETAIL:  Key (id_entrega)=(1) is referenced from table "historico_entrega".
+
+
+-- =================================================================================
+-- VERIFICAÇÃO POSITIVA DE AÇÕES REFERENCIAIS (ON DELETE CASCADE)
+-- Executadas em BEGIN; ... ROLLBACK; para preservar a carga oficial da E4.
+-- =================================================================================
+
+-- ---------------------------------------------------------------------------------
+-- Ação Referencial (ON DELETE CASCADE em pessoa -> telefone e pessoa_endereco):
+-- Ao excluir uma pessoa sem vínculos transacionais (RESTRICT), o SGBD remove
+-- automaticamente seus registros dependentes em telefone e pessoa_endereco.
+-- Resultado esperado: SELECTs após o DELETE retornam 0 linhas em ambas as tabelas.
+-- ---------------------------------------------------------------------------------
+BEGIN;
+
+WITH nova_pessoa AS (
+    INSERT INTO pessoa (nome, cpf, email)
+    VALUES ('Pessoa Teste Cascade', '99999999990', 'cascade.pessoa@exemplo.com')
+    RETURNING id_pessoa
+),
+novo_tel AS (
+    INSERT INTO telefone (id_pessoa, numero, tipo)
+    SELECT id_pessoa, '32999990000', 'celular' FROM nova_pessoa
+)
+INSERT INTO pessoa_endereco (id_pessoa, id_endereco, apelido)
+SELECT np.id_pessoa, 1, 'Casa' FROM nova_pessoa np;
+
+-- Antes do DELETE: 1 telefone e 1 vínculo de endereço vinculados à pessoa de teste.
+SELECT COUNT(*) AS telefones_antes
+  FROM telefone t
+  JOIN pessoa p ON p.id_pessoa = t.id_pessoa
+ WHERE p.cpf = '99999999990';
+
+SELECT COUNT(*) AS enderecos_antes
+  FROM pessoa_endereco pe
+  JOIN pessoa p ON p.id_pessoa = pe.id_pessoa
+ WHERE p.cpf = '99999999990';
+
+DELETE FROM pessoa
+ WHERE cpf = '99999999990';
+
+-- Depois do DELETE: 0 telefones e 0 vínculos de endereço (removidos por CASCADE).
+SELECT COUNT(*) AS telefones_depois
+  FROM telefone
+ WHERE numero = '32999990000';
+
+SELECT COUNT(*) AS enderecos_depois
+  FROM pessoa_endereco pe
+ WHERE NOT EXISTS (SELECT 1 FROM pessoa p WHERE p.id_pessoa = pe.id_pessoa);
+
+ROLLBACK;
+
+
+-- ---------------------------------------------------------------------------------
+-- Ação Referencial (ON DELETE CASCADE em loja -> produto, categoria, produto_categoria):
+-- Ao excluir uma loja fechada (sem pedidos na carga), o SGBD remove em cascata
+-- todos os seus produtos, categorias e associações produto_categoria.
+-- Resultado esperado: SELECT em produto após o DELETE retorna 0 linhas para a loja.
+-- ---------------------------------------------------------------------------------
+BEGIN;
+
+-- Loja 4 está com status 'fechada' na carga (sem pedidos vinculados).
+SELECT COUNT(*) AS produtos_antes
+  FROM produto
+ WHERE id_loja = 4;
+
+DELETE FROM loja
+ WHERE id_loja = 4;
+
+SELECT COUNT(*) AS produtos_depois
+  FROM produto
+ WHERE id_loja = 4;
+
+ROLLBACK;
