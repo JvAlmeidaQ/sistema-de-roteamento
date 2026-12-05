@@ -11,7 +11,14 @@ fi
 
 rm -f "$OUTPUT_ZIP"
 
-# Compacta estritamente o diretório grupoNN ignorando arquivos temporários
-zip -r "$OUTPUT_ZIP" "$GRUPO_DIR" -x "*.DS_Store" "*__pycache__*" "*.git*" "*.tex*"
+# Compacta estritamente o diretório grupo10 ignorando dependências locais, builds e arquivos de IDE
+zip -r "$OUTPUT_ZIP" "$GRUPO_DIR" \
+  -x "*.DS_Store" \
+  "*__pycache__*" \
+  "*.git*" \
+  "*.idea*" \
+  "*node_modules*" \
+  "*/backend/target/*" \
+  "*.tex*"
 
 echo "Pacote gerado com sucesso: $OUTPUT_ZIP"
