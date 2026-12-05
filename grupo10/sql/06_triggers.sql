@@ -1,7 +1,7 @@
 -- =============================================================================
 -- GATILHOS E FUNÇÕES — ENTREGA E6 (SEÇÃO 7.2)
 -- Pré-requisito: 01_esquema.sql e 02_carga.sql (base consolidada da E4).
--- Ordem dos subdomínios: Identidade e Contato -> Comércio e Finanças -> Logística -> Auditoria
+-- Ordem dos subdomínios: Identidade e Contato -> Catálogo -> Comércio e Finanças -> Logística -> Auditoria
 -- (mesma sequência de 01_esquema.sql).
 -- Padrão de erro de negócio: SQLSTATE '23514' (check_violation) com CONSTRAINT.
 -- =============================================================================
@@ -47,6 +47,100 @@ CREATE TRIGGER trg_endereco_localizacao_imutavel
 BEFORE UPDATE OF logradouro, numero, cep ON endereco
 FOR EACH ROW
 EXECUTE FUNCTION identidade_bloquear_alteracao_endereco();
+
+
+-- =============================================================================
+-- SUBDOMÍNIO: CATÁLOGO
+-- =============================================================================
+
+-- Cardinalidade mínima 1 entre Produto e Categoria (Seção 2 — modelo lógico/DER):
+-- Todo produto cadastrado deve estar associado a pelo menos uma categoria.
+-- Por que CHECK não resolve: restrições declarativas (CHECK, UNIQUE, FK) avaliam
+-- apenas colunas da própria linha ou garantem existência da linha-pai; nenhuma
+-- restrição declarativa impede inserir um produto sem filhos em produto_categoria
+-- nem bloqueia excluir a última associação de um produto existente. Como o
+-- produto precisa ser inserido antes de receber seu vínculo em produto_categoria,
+-- a verificação é adiada para o COMMIT via CONSTRAINT TRIGGER DEFERRABLE.
+CREATE FUNCTION catalogo_validar_minimo_uma_categoria(
+    p_id_loja BIGINT,
+    p_id_produto BIGINT
+)
+RETURNS VOID
+LANGUAGE plpgsql
+AS $$
+BEGIN
+    IF EXISTS (
+        SELECT 1
+          FROM produto AS p
+         WHERE p.id_loja = p_id_loja
+           AND p.id_produto = p_id_produto
+    )
+    AND NOT EXISTS (
+        SELECT 1
+          FROM produto_categoria AS pc
+         WHERE pc.id_loja = p_id_loja
+           AND pc.id_produto = p_id_produto
+    ) THEN
+        RAISE EXCEPTION USING ERRCODE = '23514',
+            CONSTRAINT = 'ck_produto_minimo_uma_categoria',
+            MESSAGE = format(
+                'O produto %s da loja %s deve estar associado a pelo menos uma categoria',
+                p_id_produto,
+                p_id_loja);
+    END IF;
+END;
+$$;
+
+CREATE FUNCTION catalogo_trg_produto_exige_categoria()
+RETURNS TRIGGER
+LANGUAGE plpgsql
+AS $$
+BEGIN
+    PERFORM catalogo_validar_minimo_uma_categoria(
+        NEW.id_loja,
+        NEW.id_produto
+    );
+
+    RETURN NULL;
+END;
+$$;
+
+CREATE FUNCTION catalogo_trg_associacao_exige_categoria()
+RETURNS TRIGGER
+LANGUAGE plpgsql
+AS $$
+BEGIN
+    PERFORM catalogo_validar_minimo_uma_categoria(
+        OLD.id_loja,
+        OLD.id_produto
+    );
+
+    IF TG_OP = 'UPDATE'
+       AND (
+           NEW.id_loja IS DISTINCT FROM OLD.id_loja
+           OR NEW.id_produto IS DISTINCT FROM OLD.id_produto
+       ) THEN
+        PERFORM catalogo_validar_minimo_uma_categoria(
+            NEW.id_loja,
+            NEW.id_produto
+        );
+    END IF;
+
+    RETURN NULL;
+END;
+$$;
+
+CREATE CONSTRAINT TRIGGER ct_catalogo_produto_exige_categoria
+AFTER INSERT ON produto
+DEFERRABLE INITIALLY DEFERRED
+FOR EACH ROW
+EXECUTE FUNCTION catalogo_trg_produto_exige_categoria();
+
+CREATE CONSTRAINT TRIGGER ct_catalogo_associacao_exige_categoria
+AFTER DELETE OR UPDATE ON produto_categoria
+DEFERRABLE INITIALLY DEFERRED
+FOR EACH ROW
+EXECUTE FUNCTION catalogo_trg_associacao_exige_categoria();
 
 
 -- =============================================================================
