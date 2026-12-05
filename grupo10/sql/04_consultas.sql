@@ -264,27 +264,32 @@ INNER JOIN entrega e
 -- Consulta 13: "Quais pedidos concluídos tiveram tempo total entre 'solicitado' e 'concluido' superior ao tempo médio de conclusão dos pedidos da mesma loja?"
 -- Ator: Administração (RF05/RF10/RN04).
 -- Tabelas: pedido, historico_pedido.
-SELECT p.id_pedido,
-       p.id_loja,
-       hp_ini.data_hora AS solicitado_em,
-       hp_fim.data_hora AS concluido_em,
-       ROUND(EXTRACT(EPOCH FROM (hp_fim.data_hora - hp_ini.data_hora)) / 60.0, 2) AS duracao_total_minutos
-  FROM pedido p
-INNER JOIN historico_pedido hp_ini
-        ON hp_ini.id_pedido = p.id_pedido
-       AND hp_ini.status = 'solicitado'
-INNER JOIN historico_pedido hp_fim
-        ON hp_fim.id_pedido = p.id_pedido
-       AND hp_fim.status = 'concluido'
- WHERE EXTRACT(EPOCH FROM (hp_fim.data_hora - hp_ini.data_hora)) > (
-           SELECT AVG(EXTRACT(EPOCH FROM (hp2_fim.data_hora - hp2_ini.data_hora)))
-             FROM pedido p2
-           INNER JOIN historico_pedido hp2_ini
-                   ON hp2_ini.id_pedido = p2.id_pedido
-                  AND hp2_ini.status = 'solicitado'
-           INNER JOIN historico_pedido hp2_fim
-                   ON hp2_fim.id_pedido = p2.id_pedido
-                  AND hp2_fim.status = 'concluido'
-            WHERE p2.id_loja = p.id_loja
-       )
- ORDER BY duracao_total_minutos DESC, p.id_pedido;
+WITH duracoes_pedidos AS (
+    SELECT p.id_pedido,
+           p.id_loja,
+           hp_ini.data_hora AS solicitado_em,
+           hp_fim.data_hora AS concluido_em,
+           EXTRACT(EPOCH FROM (hp_fim.data_hora - hp_ini.data_hora)) AS duracao_segundos
+      FROM pedido p
+    INNER JOIN historico_pedido hp_ini
+            ON hp_ini.id_pedido = p.id_pedido
+           AND hp_ini.status = 'solicitado'
+    INNER JOIN historico_pedido hp_fim
+            ON hp_fim.id_pedido = p.id_pedido
+           AND hp_fim.status = 'concluido'
+)
+SELECT dp.id_pedido,
+       dp.id_loja,
+       dp.solicitado_em,
+       dp.concluido_em,
+       ROUND(dp.duracao_segundos / 60.0, 2) AS duracao_total_minutos
+  FROM duracoes_pedidos dp
+INNER JOIN (
+           SELECT id_loja,
+                  AVG(duracao_segundos) AS media_segundos
+             FROM duracoes_pedidos
+            GROUP BY id_loja
+       ) ml
+        ON ml.id_loja = dp.id_loja
+ WHERE dp.duracao_segundos > ml.media_segundos
+ ORDER BY duracao_total_minutos DESC, dp.id_pedido;
