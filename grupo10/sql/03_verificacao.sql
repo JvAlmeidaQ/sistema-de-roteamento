@@ -1214,16 +1214,16 @@ ROLLBACK;
 -- ---------------------------------------------------------------------------------
 BEGIN;
 
--- Loja 4 está com status 'fechada' na carga (sem pedidos vinculados).
+-- Loja 3 está com status 'fechada' na carga (sem pedidos vinculados).
 SELECT COUNT(*) AS produtos_antes
   FROM produto
- WHERE id_loja = 4;
+ WHERE id_loja = 3;
 
 DELETE FROM loja
- WHERE id_loja = 4;
+ WHERE id_loja = 3;
 
 SELECT COUNT(*) AS produtos_depois
   FROM produto
- WHERE id_loja = 4;
+ WHERE id_loja = 3;
 
 ROLLBACK;

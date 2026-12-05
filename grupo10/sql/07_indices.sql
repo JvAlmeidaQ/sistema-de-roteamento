@@ -1,7 +1,7 @@
 -- =============================================================================
 -- ÍNDICES SECUNDÁRIOS — ENTREGA E6 (SEÇÃO 8.1)
 -- Pré-requisito: 01_esquema.sql e 02_carga.sql (base consolidada da E4).
--- Ordem dos subdomínios: Identidade e Contato -> Comércio e Finanças -> Logística -> Auditoria
+-- Ordem dos subdomínios: Identidade e Contato -> Catálogo -> Comércio e Finanças -> Logística -> Auditoria
 -- (mesma sequência de 01_esquema.sql).
 -- Observação: PKs e UNIQUEs já possuem índices no DDL e não são duplicados.
 -- =============================================================================
@@ -31,6 +31,33 @@ CREATE INDEX idx_pessoa_nome
 -- baixa seletividade do valor 'celular').
 CREATE INDEX idx_telefone_tipo
     ON telefone USING btree (tipo);
+
+
+-- =============================================================================
+-- SUBDOMÍNIO: CATÁLOGO
+-- =============================================================================
+
+-- Tabela: produto | Colunas: (id_loja, preco) INCLUDE (ativo, nome) | Tipo: B-tree
+-- Benefício: Acelera a subconsulta correlacionada AVG(preco) por loja na
+-- Consulta 5 via Index Only Scan.
+CREATE INDEX idx_produto_loja_preco
+    ON produto USING btree (id_loja, preco)
+    INCLUDE (ativo, nome);
+
+-- Tabela: produto | Colunas: (id_loja, preco) INCLUDE (id_produto, nome) | Tipo: B-tree parcial (ativo = TRUE)
+-- Benefício: Acelera consultas sobre produtos ativos da loja (Consulta 5 e
+-- Visão 2 — vw_produtos_ativos) sem percorrer produtos inativos.
+CREATE INDEX idx_produto_ativos_loja_preco
+    ON produto USING btree (id_loja, preco)
+    INCLUDE (id_produto, nome)
+    WHERE ativo = TRUE;
+
+-- Tabela: produto_categoria | Colunas: (id_loja, id_produto, id_categoria) | Tipo: B-tree composto
+-- Benefício: Como a PK de produto_categoria é (id_produto, id_categoria), este
+-- índice com id_loja na liderança acelera a verificação dos gatilhos de
+-- Catálogo (catalogo_validar_minimo_uma_categoria) e junções por loja e produto.
+CREATE INDEX idx_produto_categoria_loja_prod
+    ON produto_categoria USING btree (id_loja, id_produto, id_categoria);
 
 
 -- =============================================================================

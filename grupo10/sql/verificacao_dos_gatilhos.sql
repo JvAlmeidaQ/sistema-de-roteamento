@@ -1,7 +1,7 @@
 -- =============================================================================
 -- VERIFICAÇÃO DOS GATILHOS — ENTREGA E6 (SEÇÃO 7.3)
 -- Pré-requisito: 01_esquema.sql, 02_carga.sql e 06_triggers.sql.
--- Ordem dos subdomínios: Identidade e Contato -> Comércio e Finanças -> Logística -> Auditoria
+-- Ordem dos subdomínios: Identidade e Contato -> Catálogo -> Comércio e Finanças -> Logística -> Auditoria
 -- (mesma sequência de 01_esquema.sql).
 -- Todos os testes rodam em transação com ROLLBACK ao final, preservando a carga.
 -- =============================================================================
@@ -55,6 +55,214 @@ BEGIN
      WHERE id_endereco = 1;
 
     RAISE NOTICE 'PASSOU: verificação do gatilho de Identidade e Contato (RR12)';
+END;
+$$;
+
+
+-- =============================================================================
+-- SUBDOMÍNIO: CATÁLOGO
+-- =============================================================================
+
+-- 1A) Caso barrado (cardinalidade mínima 1 Produto-Categoria):
+-- Inserir Produto sem associação em produto_categoria falha ao validar a restrição adiada.
+DO $$
+DECLARE
+    v_id_loja BIGINT;
+    v_nome_constraint TEXT;
+BEGIN
+    SELECT l.id_loja
+      INTO v_id_loja
+      FROM loja AS l
+     ORDER BY l.id_loja
+     LIMIT 1;
+
+    IF v_id_loja IS NULL THEN
+        RAISE EXCEPTION 'Não há loja cadastrada. Execute a carga de dados antes dos testes.';
+    END IF;
+
+    BEGIN
+        INSERT INTO produto (id_loja, nome, preco)
+        VALUES (v_id_loja, 'TESTE_CAT_T1_BARRADO', 10.00);
+
+        SET CONSTRAINTS ct_catalogo_produto_exige_categoria IMMEDIATE;
+
+        RAISE EXCEPTION 'O teste deveria ter sido barrado, mas o gatilho permitiu o produto sem categoria.'
+            USING ERRCODE = 'PZ001';
+    EXCEPTION
+        WHEN SQLSTATE '23514' THEN
+            GET STACKED DIAGNOSTICS v_nome_constraint = CONSTRAINT_NAME;
+
+            IF v_nome_constraint = 'ck_produto_minimo_uma_categoria' THEN
+                RAISE NOTICE 'BARRADO (esperado - Catálogo 1A): %', SQLERRM;
+            ELSE
+                RAISE;
+            END IF;
+
+        WHEN SQLSTATE 'PZ001' THEN
+            RAISE;
+    END;
+END;
+$$;
+
+-- 1B) Caso permitido (cardinalidade mínima 1 Produto-Categoria):
+-- Inserir Produto e associá-lo a pelo menos uma Categoria antes do COMMIT/verificação.
+DO $$
+DECLARE
+    v_id_loja BIGINT;
+    v_id_categoria BIGINT;
+    v_id_produto BIGINT;
+    v_nome_constraint TEXT;
+BEGIN
+    SELECT c.id_loja, c.id_categoria
+      INTO v_id_loja, v_id_categoria
+      FROM categoria AS c
+     ORDER BY c.id_loja, c.id_categoria
+     LIMIT 1;
+
+    IF v_id_loja IS NULL THEN
+        RAISE EXCEPTION 'Não há categoria cadastrada. Execute a carga de dados antes dos testes.';
+    END IF;
+
+    BEGIN
+        INSERT INTO produto (id_loja, nome, preco)
+        VALUES (v_id_loja, 'TESTE_CAT_T1_PASSANDO', 12.00)
+        RETURNING id_produto INTO v_id_produto;
+
+        INSERT INTO produto_categoria (id_produto, id_categoria, id_loja)
+        VALUES (v_id_produto, v_id_categoria, v_id_loja);
+
+        SET CONSTRAINTS ct_catalogo_produto_exige_categoria IMMEDIATE;
+
+        RAISE EXCEPTION 'FIM_TESTE_COM_ROLLBACK' USING ERRCODE = 'PZ001';
+    EXCEPTION
+        WHEN SQLSTATE '23514' THEN
+            GET STACKED DIAGNOSTICS v_nome_constraint = CONSTRAINT_NAME;
+
+            IF v_nome_constraint = 'ck_produto_minimo_uma_categoria' THEN
+                RAISE EXCEPTION 'FALHA - TESTE 1B: o gatilho bloqueou um produto que recebeu categoria.';
+            ELSE
+                RAISE;
+            END IF;
+
+        WHEN SQLSTATE 'PZ001' THEN
+            RAISE NOTICE 'PASSOU (Catálogo 1B): inserção de produto com categoria associada aceita.';
+    END;
+END;
+$$;
+
+-- 2A) Caso barrado (cardinalidade mínima 1 Produto-Categoria):
+-- Remover a última associação de categoria de um produto existente é bloqueado.
+DO $$
+DECLARE
+    v_id_loja BIGINT;
+    v_id_categoria BIGINT;
+    v_id_produto BIGINT;
+    v_nome_constraint TEXT;
+BEGIN
+    SELECT c.id_loja, c.id_categoria
+      INTO v_id_loja, v_id_categoria
+      FROM categoria AS c
+     ORDER BY c.id_loja, c.id_categoria
+     LIMIT 1;
+
+    IF v_id_loja IS NULL THEN
+        RAISE EXCEPTION 'Não há categoria cadastrada. Execute a carga de dados antes dos testes.';
+    END IF;
+
+    BEGIN
+        INSERT INTO produto (id_loja, nome, preco)
+        VALUES (v_id_loja, 'TESTE_CAT_T2_BARRADO', 14.00)
+        RETURNING id_produto INTO v_id_produto;
+
+        INSERT INTO produto_categoria (id_produto, id_categoria, id_loja)
+        VALUES (v_id_produto, v_id_categoria, v_id_loja);
+
+        SET CONSTRAINTS ct_catalogo_produto_exige_categoria IMMEDIATE;
+
+        DELETE FROM produto_categoria
+         WHERE id_loja = v_id_loja
+           AND id_produto = v_id_produto
+           AND id_categoria = v_id_categoria;
+
+        SET CONSTRAINTS ct_catalogo_associacao_exige_categoria IMMEDIATE;
+
+        RAISE EXCEPTION 'O teste deveria ter sido barrado, mas o gatilho permitiu remover a última categoria.'
+            USING ERRCODE = 'PZ001';
+    EXCEPTION
+        WHEN SQLSTATE '23514' THEN
+            GET STACKED DIAGNOSTICS v_nome_constraint = CONSTRAINT_NAME;
+
+            IF v_nome_constraint = 'ck_produto_minimo_uma_categoria' THEN
+                RAISE NOTICE 'BARRADO (esperado - Catálogo 2A): %', SQLERRM;
+            ELSE
+                RAISE;
+            END IF;
+
+        WHEN SQLSTATE 'PZ001' THEN
+            RAISE;
+    END;
+END;
+$$;
+
+-- 2B) Caso permitido (cardinalidade mínima 1 Produto-Categoria):
+-- Remover uma associação quando o produto permanece vinculado a outra categoria.
+DO $$
+DECLARE
+    v_id_loja BIGINT;
+    v_id_categoria_1 BIGINT;
+    v_id_categoria_2 BIGINT;
+    v_id_produto BIGINT;
+    v_nome_constraint TEXT;
+BEGIN
+    SELECT c.id_loja,
+           MIN(c.id_categoria),
+           MAX(c.id_categoria)
+      INTO v_id_loja,
+           v_id_categoria_1,
+           v_id_categoria_2
+      FROM categoria AS c
+     GROUP BY c.id_loja
+    HAVING COUNT(*) >= 2
+     ORDER BY c.id_loja
+     LIMIT 1;
+
+    IF v_id_loja IS NULL THEN
+        RAISE EXCEPTION 'Não existe loja com pelo menos duas categorias para executar o teste 2B.';
+    END IF;
+
+    BEGIN
+        INSERT INTO produto (id_loja, nome, preco)
+        VALUES (v_id_loja, 'TESTE_CAT_T2_PASSANDO', 16.00)
+        RETURNING id_produto INTO v_id_produto;
+
+        INSERT INTO produto_categoria (id_produto, id_categoria, id_loja)
+        VALUES
+            (v_id_produto, v_id_categoria_1, v_id_loja),
+            (v_id_produto, v_id_categoria_2, v_id_loja);
+
+        SET CONSTRAINTS ct_catalogo_produto_exige_categoria IMMEDIATE;
+
+        DELETE FROM produto_categoria
+         WHERE id_loja = v_id_loja
+           AND id_produto = v_id_produto
+           AND id_categoria = v_id_categoria_1;
+
+        SET CONSTRAINTS ct_catalogo_associacao_exige_categoria IMMEDIATE;
+
+        RAISE EXCEPTION 'FIM_TESTE_COM_ROLLBACK' USING ERRCODE = 'PZ001';
+    EXCEPTION
+        WHEN SQLSTATE '23514' THEN
+            GET STACKED DIAGNOSTICS v_nome_constraint = CONSTRAINT_NAME;
+
+            IF v_nome_constraint = 'ck_produto_minimo_uma_categoria' THEN
+                RAISE EXCEPTION 'FALHA - TESTE 2B: o gatilho bloqueou a remoção mesmo restando outra categoria.';
+            ELSE
+                RAISE;
+            END IF;
+
+        WHEN SQLSTATE 'PZ001' THEN
+            RAISE NOTICE 'PASSOU: verificação dos gatilhos de Catálogo (cardinalidade mínima Produto-Categoria)';
+    END;
 END;
 $$;
 
