@@ -147,16 +147,27 @@ EXECUTE FUNCTION catalogo_trg_associacao_exige_categoria();
 -- SUBDOMÍNIO: COMÉRCIO E FINANÇAS
 -- =============================================================================
 
--- RR03 e RR06 (Seção 2): valida posse do endereço de entrega pelo cliente e
--- transições válidas da máquina de estados do pedido.
--- Por que CHECK não resolve: RR03 exige consultar a tabela pessoa_endereco
--- para confirmar que (id_cliente, id_endereco) pertence ao cliente; RR06 exige
--- comparar OLD.status com NEW.status durante o UPDATE.
+-- RR03 e RR06 (Seção 2): valida posse do endereço de entrega pelo cliente no
+-- momento do pedido, estado inicial 'solicitado' e transições válidas da máquina
+-- de estados (incluindo exigência de entrega 'entregue' para concluir o pedido).
+-- Por que DDL declarativo não resolve: uma FK composta (id_cliente, id_endereco)
+-- -> pessoa_endereco impediria o cliente de desvincular/excluir um endereço antigo
+-- preservando seus pedidos históricos; por isso RR03 é validada dinamicamente na
+-- criação/alteração. Já RR06 compara OLD.status e NEW.status (e consulta entrega
+-- em pronto -> concluido).
 CREATE FUNCTION comercio_validar_pedido()
 RETURNS TRIGGER
 LANGUAGE plpgsql
 AS $$
 BEGIN
+    IF TG_OP = 'INSERT' AND NEW.status IS DISTINCT FROM 'solicitado'::status_pedido THEN
+        RAISE EXCEPTION USING ERRCODE = '23514',
+            CONSTRAINT = 'ck_pedido_estado_inicial',
+            MESSAGE = format(
+                'RR06: o pedido deve nascer com status solicitado (recebido: %s)',
+                NEW.status);
+    END IF;
+
     IF TG_OP = 'INSERT'
        OR NEW.id_cliente IS DISTINCT FROM OLD.id_cliente
        OR NEW.id_endereco IS DISTINCT FROM OLD.id_endereco THEN
@@ -180,7 +191,16 @@ BEGIN
             OR (OLD.status = 'aceito' AND NEW.status = 'pago')
             OR (OLD.status = 'pago' AND NEW.status = 'em_preparacao')
             OR (OLD.status = 'em_preparacao' AND NEW.status = 'pronto')
-            OR (OLD.status = 'pronto' AND NEW.status = 'concluido')
+            OR (
+                OLD.status = 'pronto'
+                AND NEW.status = 'concluido'
+                AND EXISTS (
+                    SELECT 1
+                      FROM entrega e
+                     WHERE e.id_pedido = NEW.id_pedido
+                       AND e.status = 'entregue'
+                )
+            )
         ) THEN
             RAISE EXCEPTION USING ERRCODE = '23514',
                 CONSTRAINT = 'ck_pedido_transicao_status',
@@ -399,9 +419,10 @@ BEGIN
 END;
 $$;
 
--- RN12/RR07 (Seção 2): pedido pronto gera automaticamente a entrega inicial.
--- Por que CHECK não resolve: restrições declarativas não inserem linhas em
--- outra tabela nem consultam tempo_entrega_estimado na tabela loja.
+-- RN12/RR07 (Seção 2): regra de derivação automática entre pedido e entrega
+-- (ao atingir 'pronto', cria a entrega inicial com previsao_entrega calculada
+-- a partir de loja.tempo_entrega_estimado). Por se tratar de geração automática
+-- de tupla em outra tabela, não é expressável por restrição declarativa.
 CREATE FUNCTION logistica_gerar_entrega()
 RETURNS TRIGGER
 LANGUAGE plpgsql
@@ -430,9 +451,8 @@ BEGIN
 END;
 $$;
 
--- Sincronização de estados entre Entrega e Pedido: finalizar a entrega conclui
--- o pedido na mesma transação.
--- Por que CHECK não resolve: exige atualização em outra tabela (pedido).
+-- Sincronização de estados entre Entrega e Pedido: regra de propagação automática
+-- que conclui o pedido na mesma transação quando a entrega atinge 'entregue'.
 CREATE FUNCTION logistica_concluir_pedido()
 RETURNS TRIGGER
 LANGUAGE plpgsql
@@ -507,10 +527,8 @@ BEGIN
 END;
 $$;
 
--- RN04 (Seção 2): gravação automática de evento cronológico em historico_pedido
--- a cada criação ou mudança de status do pedido.
--- Por que CHECK não resolve: restrições CHECK apenas validam colunas da própria
--- linha e não inserem registros derivados na tabela historico_pedido.
+-- RN04 (Seção 2): regra de derivação automática que grava o evento cronológico
+-- em historico_pedido a cada inserção ou transição de status do pedido.
 CREATE FUNCTION auditoria_registrar_historico_pedido()
 RETURNS TRIGGER
 LANGUAGE plpgsql
@@ -527,10 +545,8 @@ BEGIN
 END;
 $$;
 
--- RN04 (Seção 2): gravação automática de evento cronológico em historico_entrega
--- a cada criação ou mudança de status da entrega.
--- Por que CHECK não resolve: restrições CHECK não propagam eventos de transição
--- de estado para a tabela historico_entrega.
+-- RN04 (Seção 2): regra de derivação automática que grava o evento cronológico
+-- em historico_entrega a cada inserção ou transição de status da entrega.
 CREATE FUNCTION auditoria_registrar_historico_entrega()
 RETURNS TRIGGER
 LANGUAGE plpgsql

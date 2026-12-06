@@ -14,7 +14,8 @@ BEGIN;
 
 DO $$
 DECLARE
-    v_id_endereco_centro BIGINT;
+    v_bairro           VARCHAR(100);
+    v_nome_constraint  TEXT;
 BEGIN
     -- 1) Caso barrado (RR12): alteração de numero em endereco.
     -- Esperado: SQLSTATE 23514 (ck_endereco_localizacao_imutavel).
@@ -24,24 +25,36 @@ BEGIN
          WHERE id_endereco = 1;
         RAISE EXCEPTION 'Falhou: alteração de numero em endereco foi aceita';
     EXCEPTION
-        WHEN check_violation THEN
-            RAISE NOTICE 'BARRADO (esperado - RR12 numero): %', SQLERRM;
+        WHEN SQLSTATE '23514' THEN
+            GET STACKED DIAGNOSTICS v_nome_constraint = CONSTRAINT_NAME;
+            IF v_nome_constraint = 'ck_endereco_localizacao_imutavel' THEN
+                RAISE NOTICE 'BARRADO (esperado - RR12 numero): %', SQLERRM;
+            ELSE
+                RAISE;
+            END IF;
     END;
 
     -- 2) Caso barrado (RR12): alteração em lote de cep em endereco.
     -- Esperado: SQLSTATE 23514 (ck_endereco_localizacao_imutavel).
-    SELECT MIN(id_endereco) INTO STRICT v_id_endereco_centro
+    SELECT DISTINCT bairro
+      INTO STRICT v_bairro
       FROM endereco
-     WHERE bairro = 'Centro';
+     ORDER BY bairro
+     LIMIT 1;
 
     BEGIN
         UPDATE endereco
            SET cep = '36000000'
-         WHERE bairro = 'Centro';
+         WHERE bairro = v_bairro;
         RAISE EXCEPTION 'Falhou: alteração de CEP em endereco foi aceita';
     EXCEPTION
-        WHEN check_violation THEN
-            RAISE NOTICE 'BARRADO (esperado - RR12 cep): %', SQLERRM;
+        WHEN SQLSTATE '23514' THEN
+            GET STACKED DIAGNOSTICS v_nome_constraint = CONSTRAINT_NAME;
+            IF v_nome_constraint = 'ck_endereco_localizacao_imutavel' THEN
+                RAISE NOTICE 'BARRADO (esperado - RR12 cep): %', SQLERRM;
+            ELSE
+                RAISE;
+            END IF;
     END;
 
     -- 3) Caso permitido (RR12): regravação do mesmo valor em coluna protegida.
@@ -281,9 +294,10 @@ DECLARE
     v_entregador    BIGINT;
     v_rota          BIGINT;
     v_id_pedido     BIGINT;
-    v_valor_total   NUMERIC(12,2);
-    v_parcela_loja  NUMERIC(12,2);
-    v_taxa_plat     NUMERIC(12,2);
+    v_valor_total     NUMERIC(12,2);
+    v_parcela_loja    NUMERIC(12,2);
+    v_taxa_plat       NUMERIC(12,2);
+    v_nome_constraint TEXT;
 BEGIN
     SELECT id_loja, taxa_entrega
       INTO STRICT v_loja
@@ -325,7 +339,28 @@ BEGIN
      ORDER BY id_loja, id_produto
      LIMIT 1;
 
-    -- 1) Caso barrado (RR03): pedido com endereço que não pertence ao cliente.
+    -- 1A) Caso barrado (RR06): inserção direta de pedido já como 'concluido'.
+    BEGIN
+        INSERT INTO pedido (
+            id_loja, id_cliente, id_endereco, status, forma_pagamento,
+            subtotal, taxa_entrega, taxa_servico, valor_total
+        ) VALUES (
+            v_loja.id_loja, v_cliente.id_cliente, v_cliente.id_endereco, 'concluido', 'pix',
+            v_prod_ativo.preco, v_loja.taxa_entrega, 2.50,
+            v_prod_ativo.preco + v_loja.taxa_entrega + 2.50
+        );
+        RAISE EXCEPTION 'Falhou: pedido criado diretamente como concluido foi aceito';
+    EXCEPTION
+        WHEN SQLSTATE '23514' THEN
+            GET STACKED DIAGNOSTICS v_nome_constraint = CONSTRAINT_NAME;
+            IF v_nome_constraint = 'ck_pedido_estado_inicial' THEN
+                RAISE NOTICE 'BARRADO (esperado - RR06 estado inicial): %', SQLERRM;
+            ELSE
+                RAISE;
+            END IF;
+    END;
+
+    -- 1B) Caso barrado (RR03): pedido com endereço que não pertence ao cliente.
     BEGIN
         INSERT INTO pedido (
             id_loja, id_cliente, id_endereco, status, forma_pagamento,
@@ -337,8 +372,13 @@ BEGIN
         );
         RAISE EXCEPTION 'Falhou: pedido com endereço de terceiros foi aceito';
     EXCEPTION
-        WHEN check_violation THEN
-            RAISE NOTICE 'BARRADO (esperado - RR03): %', SQLERRM;
+        WHEN SQLSTATE '23514' THEN
+            GET STACKED DIAGNOSTICS v_nome_constraint = CONSTRAINT_NAME;
+            IF v_nome_constraint = 'ck_pedido_endereco_cliente' THEN
+                RAISE NOTICE 'BARRADO (esperado - RR03): %', SQLERRM;
+            ELSE
+                RAISE;
+            END IF;
     END;
 
     -- 2) Caso permitido (RR03): pedido com endereço vinculado ao próprio cliente.
@@ -358,8 +398,13 @@ BEGIN
         VALUES (v_id_pedido, v_prod_ativo.id_produto, v_loja.id_loja, 1, v_prod_ativo.preco + 1.00);
         RAISE EXCEPTION 'Falhou: item com valor_unitario divergente do catálogo foi aceito';
     EXCEPTION
-        WHEN check_violation THEN
-            RAISE NOTICE 'BARRADO (esperado - RR09): %', SQLERRM;
+        WHEN SQLSTATE '23514' THEN
+            GET STACKED DIAGNOSTICS v_nome_constraint = CONSTRAINT_NAME;
+            IF v_nome_constraint = 'ck_item_pedido_snapshot_preco' THEN
+                RAISE NOTICE 'BARRADO (esperado - RR09): %', SQLERRM;
+            ELSE
+                RAISE;
+            END IF;
     END;
 
     -- 4) Caso permitido (RN01/RR04 e RR09): item_pedido de produto ativo com preço vigente.
@@ -383,8 +428,13 @@ BEGIN
         VALUES (v_id_ped_inativo, v_prod_inativo.id_produto, v_prod_inativo.id_loja, 1, v_prod_inativo.preco);
         RAISE EXCEPTION 'Falhou: item com produto inativo foi aceito';
     EXCEPTION
-        WHEN check_violation THEN
-            RAISE NOTICE 'BARRADO (esperado - RN01/RR04): %', SQLERRM;
+        WHEN SQLSTATE '23514' THEN
+            GET STACKED DIAGNOSTICS v_nome_constraint = CONSTRAINT_NAME;
+            IF v_nome_constraint = 'ck_item_pedido_produto_ativo' THEN
+                RAISE NOTICE 'BARRADO (esperado - RN01/RR04): %', SQLERRM;
+            ELSE
+                RAISE;
+            END IF;
     END;
 
     -- 6) Caso barrado (RR06): salto inválido de status no pedido (solicitado -> pronto).
@@ -392,8 +442,13 @@ BEGIN
         UPDATE pedido SET status = 'pronto' WHERE id_pedido = v_id_pedido;
         RAISE EXCEPTION 'Falhou: salto de status de pedido foi aceito';
     EXCEPTION
-        WHEN check_violation THEN
-            RAISE NOTICE 'BARRADO (esperado - RR06 pedido): %', SQLERRM;
+        WHEN SQLSTATE '23514' THEN
+            GET STACKED DIAGNOSTICS v_nome_constraint = CONSTRAINT_NAME;
+            IF v_nome_constraint = 'ck_pedido_transicao_status' THEN
+                RAISE NOTICE 'BARRADO (esperado - RR06 pedido): %', SQLERRM;
+            ELSE
+                RAISE;
+            END IF;
     END;
 
     -- 7) Caso barrado (RN13/RR08): avaliação de loja e divisão antes da entrega concluída.
@@ -402,15 +457,34 @@ BEGIN
         VALUES (v_id_pedido, 5, 'Tentativa prematura');
         RAISE EXCEPTION 'Falhou: avaliação antes da conclusão foi aceita';
     EXCEPTION
-        WHEN check_violation THEN
-            RAISE NOTICE 'BARRADO (esperado - RN13/RR08 avaliacao): %', SQLERRM;
+        WHEN SQLSTATE '23514' THEN
+            GET STACKED DIAGNOSTICS v_nome_constraint = CONSTRAINT_NAME;
+            IF v_nome_constraint = 'ck_pos_entrega_pedido_concluido' THEN
+                RAISE NOTICE 'BARRADO (esperado - RN13/RR08 avaliacao): %', SQLERRM;
+            ELSE
+                RAISE;
+            END IF;
     END;
 
-    -- Avança o fluxo válido: solicitado -> aceito -> pago -> em_preparacao -> pronto -> entrega entregue
+    -- Avança o fluxo válido: solicitado -> aceito -> pago -> em_preparacao -> pronto
     UPDATE pedido SET status = 'aceito' WHERE id_pedido = v_id_pedido;
     UPDATE pedido SET status = 'pago' WHERE id_pedido = v_id_pedido;
     UPDATE pedido SET status = 'em_preparacao' WHERE id_pedido = v_id_pedido;
     UPDATE pedido SET status = 'pronto' WHERE id_pedido = v_id_pedido;
+
+    -- 7B) Caso barrado (RR06): UPDATE direto de 'pronto' para 'concluido' sem entrega concluída.
+    BEGIN
+        UPDATE pedido SET status = 'concluido' WHERE id_pedido = v_id_pedido;
+        RAISE EXCEPTION 'Falhou: conclusão direta do pedido sem entrega entregue foi aceita';
+    EXCEPTION
+        WHEN SQLSTATE '23514' THEN
+            GET STACKED DIAGNOSTICS v_nome_constraint = CONSTRAINT_NAME;
+            IF v_nome_constraint = 'ck_pedido_transicao_status' THEN
+                RAISE NOTICE 'BARRADO (esperado - RR06 pronto->concluido sem entrega): %', SQLERRM;
+            ELSE
+                RAISE;
+            END IF;
+    END;
 
     SELECT id_pessoa INTO STRICT v_entregador FROM entregador ORDER BY id_pessoa LIMIT 1;
     INSERT INTO rota (id_entregador) VALUES (v_entregador) RETURNING id_rota INTO v_rota;
@@ -429,8 +503,13 @@ BEGIN
         );
         RAISE EXCEPTION 'Falhou: divisão divergente da taxa_entrega foi aceita';
     EXCEPTION
-        WHEN check_violation THEN
-            RAISE NOTICE 'BARRADO (esperado - RN05): %', SQLERRM;
+        WHEN SQLSTATE '23514' THEN
+            GET STACKED DIAGNOSTICS v_nome_constraint = CONSTRAINT_NAME;
+            IF v_nome_constraint = 'ck_divisao_pagamento_valores_pedido' THEN
+                RAISE NOTICE 'BARRADO (esperado - RN05): %', SQLERRM;
+            ELSE
+                RAISE;
+            END IF;
     END;
 
     -- 9) Casos permitidos (RN13/RR08 e RN05): avaliação e divisão após entrega concluída.
@@ -459,7 +538,7 @@ CREATE TEMP TABLE pedidos_teste_logistica ON COMMIT DROP AS
 WITH novos AS (
     INSERT INTO pedido (id_loja, id_cliente, id_endereco, status, forma_pagamento,
                         subtotal, taxa_entrega, taxa_servico, valor_total)
-    SELECT p.id_loja, p.id_cliente, p.id_endereco, 'em_preparacao', p.forma_pagamento,
+    SELECT p.id_loja, p.id_cliente, p.id_endereco, 'solicitado', p.forma_pagamento,
            p.subtotal, p.taxa_entrega, p.taxa_servico, p.valor_total
       FROM (SELECT * FROM pedido ORDER BY id_pedido LIMIT 1) p
      CROSS JOIN generate_series(1, 3)
@@ -469,13 +548,21 @@ SELECT id_pedido FROM novos;
 
 DO $$
 DECLARE
-    v_pedido BIGINT;
-    v_rota BIGINT;
-    v_entregador BIGINT;
+    v_pedido          BIGINT;
+    v_rota            BIGINT;
+    v_entregador      BIGINT;
+    v_nome_constraint TEXT;
 BEGIN
     IF (SELECT COUNT(*) FROM pedidos_teste_logistica) <> 3 THEN
         RAISE EXCEPTION 'A verificação exige ao menos um pedido na base para copiar os vínculos';
     END IF;
+
+    UPDATE pedido SET status = 'aceito'
+     WHERE id_pedido IN (SELECT id_pedido FROM pedidos_teste_logistica);
+    UPDATE pedido SET status = 'pago'
+     WHERE id_pedido IN (SELECT id_pedido FROM pedidos_teste_logistica);
+    UPDATE pedido SET status = 'em_preparacao'
+     WHERE id_pedido IN (SELECT id_pedido FROM pedidos_teste_logistica);
 
     SELECT MIN(id_pedido) INTO v_pedido FROM pedidos_teste_logistica;
     SELECT id_pessoa INTO STRICT v_entregador FROM entregador ORDER BY id_pessoa LIMIT 1;
@@ -490,8 +577,13 @@ BEGIN
         INSERT INTO entrega (id_pedido, previsao_entrega) VALUES (v_pedido, CURRENT_TIMESTAMP);
         RAISE EXCEPTION 'Falhou: entrega de pedido em preparação foi aceita';
     EXCEPTION
-        WHEN check_violation THEN
-            RAISE NOTICE 'BARRADO (esperado - RN12): %', SQLERRM;
+        WHEN SQLSTATE '23514' THEN
+            GET STACKED DIAGNOSTICS v_nome_constraint = CONSTRAINT_NAME;
+            IF v_nome_constraint = 'ck_entrega_pedido_pronto' THEN
+                RAISE NOTICE 'BARRADO (esperado - RN12): %', SQLERRM;
+            ELSE
+                RAISE;
+            END IF;
     END;
 
     -- 2) Caso permitido (RN12/RR07): ao ficar pronto, cada pedido gera entrega
@@ -515,8 +607,13 @@ BEGIN
         UPDATE entrega SET status = 'a_caminho', id_rota = v_rota WHERE id_pedido = v_pedido;
         RAISE EXCEPTION 'Falhou: salto inválido de status foi aceito';
     EXCEPTION
-        WHEN check_violation THEN
-            RAISE NOTICE 'BARRADO (esperado - RR06): %', SQLERRM;
+        WHEN SQLSTATE '23514' THEN
+            GET STACKED DIAGNOSTICS v_nome_constraint = CONSTRAINT_NAME;
+            IF v_nome_constraint = 'ck_entrega_transicao_status' THEN
+                RAISE NOTICE 'BARRADO (esperado - RR06): %', SQLERRM;
+            ELSE
+                RAISE;
+            END IF;
     END;
 
     -- 4) Caso permitido (RN02/RR02 e RR06): duas entregas cabem na mesma rota.
@@ -533,8 +630,13 @@ BEGIN
          WHERE id_pedido = (SELECT MAX(id_pedido) FROM pedidos_teste_logistica);
         RAISE EXCEPTION 'Falhou: terceira entrega na mesma rota foi aceita';
     EXCEPTION
-        WHEN check_violation THEN
-            RAISE NOTICE 'BARRADO (esperado - RN02): %', SQLERRM;
+        WHEN SQLSTATE '23514' THEN
+            GET STACKED DIAGNOSTICS v_nome_constraint = CONSTRAINT_NAME;
+            IF v_nome_constraint = 'ck_rota_maximo_duas_entregas' THEN
+                RAISE NOTICE 'BARRADO (esperado - RN02): %', SQLERRM;
+            ELSE
+                RAISE;
+            END IF;
     END;
 
     -- 6) Caso permitido (RR06 e sincronização Entrega -> Pedido): aceita -> a_caminho -> entregue conclui o pedido.
@@ -563,6 +665,7 @@ DECLARE
     v_rota              BIGINT;
     v_qtd_hist_pedido   INTEGER;
     v_qtd_hist_entrega  INTEGER;
+    v_nome_constraint   TEXT;
 BEGIN
     SELECT id_loja, id_cliente, id_endereco, forma_pagamento,
            subtotal, taxa_entrega, taxa_servico, valor_total
@@ -631,8 +734,13 @@ BEGIN
            AND status = 'solicitado';
         RAISE EXCEPTION 'Falhou: UPDATE em historico_pedido foi aceito';
     EXCEPTION
-        WHEN check_violation THEN
-            RAISE NOTICE 'BARRADO (esperado - RN08/RR11 UPDATE historico_pedido): %', SQLERRM;
+        WHEN SQLSTATE '23514' THEN
+            GET STACKED DIAGNOSTICS v_nome_constraint = CONSTRAINT_NAME;
+            IF v_nome_constraint = 'ck_historico_pedido_imutavel' THEN
+                RAISE NOTICE 'BARRADO (esperado - RN08/RR11 UPDATE historico_pedido): %', SQLERRM;
+            ELSE
+                RAISE;
+            END IF;
     END;
 
     -- 3) Caso barrado (RN08/RR11): DELETE em linha de historico_pedido.
@@ -643,8 +751,13 @@ BEGIN
            AND status = 'solicitado';
         RAISE EXCEPTION 'Falhou: DELETE em historico_pedido foi aceito';
     EXCEPTION
-        WHEN check_violation THEN
-            RAISE NOTICE 'BARRADO (esperado - RN08/RR11 DELETE historico_pedido): %', SQLERRM;
+        WHEN SQLSTATE '23514' THEN
+            GET STACKED DIAGNOSTICS v_nome_constraint = CONSTRAINT_NAME;
+            IF v_nome_constraint = 'ck_historico_pedido_imutavel' THEN
+                RAISE NOTICE 'BARRADO (esperado - RN08/RR11 DELETE historico_pedido): %', SQLERRM;
+            ELSE
+                RAISE;
+            END IF;
     END;
 
     -- 4) Caso barrado (RN08/RR11): UPDATE em linha de historico_entrega.
@@ -656,8 +769,13 @@ BEGIN
            AND status = 'aguardando_entregador';
         RAISE EXCEPTION 'Falhou: UPDATE em historico_entrega foi aceito';
     EXCEPTION
-        WHEN check_violation THEN
-            RAISE NOTICE 'BARRADO (esperado - RN08/RR11 UPDATE historico_entrega): %', SQLERRM;
+        WHEN SQLSTATE '23514' THEN
+            GET STACKED DIAGNOSTICS v_nome_constraint = CONSTRAINT_NAME;
+            IF v_nome_constraint = 'ck_historico_entrega_imutavel' THEN
+                RAISE NOTICE 'BARRADO (esperado - RN08/RR11 UPDATE historico_entrega): %', SQLERRM;
+            ELSE
+                RAISE;
+            END IF;
     END;
 
     -- 5) Caso barrado (RN08/RR11): DELETE em linha de historico_entrega.
@@ -668,20 +786,71 @@ BEGIN
            AND status = 'aguardando_entregador';
         RAISE EXCEPTION 'Falhou: DELETE em historico_entrega foi aceito';
     EXCEPTION
-        WHEN check_violation THEN
-            RAISE NOTICE 'BARRADO (esperado - RN08/RR11 DELETE historico_entrega): %', SQLERRM;
+        WHEN SQLSTATE '23514' THEN
+            GET STACKED DIAGNOSTICS v_nome_constraint = CONSTRAINT_NAME;
+            IF v_nome_constraint = 'ck_historico_entrega_imutavel' THEN
+                RAISE NOTICE 'BARRADO (esperado - RN08/RR11 DELETE historico_entrega): %', SQLERRM;
+            ELSE
+                RAISE;
+            END IF;
     END;
 
-    -- 6) Caso barrado (RN08/RR11 - FOR EACH STATEMENT): comando UPDATE em lote
-    -- bloqueado mesmo quando nenhuma linha satisfaz o filtro WHERE.
+    -- 6) Caso barrado (RN08/RR11 - FOR EACH STATEMENT): comandos UPDATE/TRUNCATE
+    -- em nível de instrução bloqueados em historico_pedido e historico_entrega.
     BEGIN
         UPDATE historico_pedido
            SET data_hora = data_hora
          WHERE FALSE;
         RAISE EXCEPTION 'Falhou: UPDATE em nível de instrução em historico_pedido foi aceito';
     EXCEPTION
-        WHEN check_violation THEN
-            RAISE NOTICE 'BARRADO (esperado - RN08/RR11 STATEMENT historico_pedido): %', SQLERRM;
+        WHEN SQLSTATE '23514' THEN
+            GET STACKED DIAGNOSTICS v_nome_constraint = CONSTRAINT_NAME;
+            IF v_nome_constraint = 'ck_historico_pedido_imutavel' THEN
+                RAISE NOTICE 'BARRADO (esperado - RN08/RR11 STATEMENT UPDATE historico_pedido): %', SQLERRM;
+            ELSE
+                RAISE;
+            END IF;
+    END;
+
+    BEGIN
+        TRUNCATE historico_pedido;
+        RAISE EXCEPTION 'Falhou: TRUNCATE em historico_pedido foi aceito';
+    EXCEPTION
+        WHEN SQLSTATE '23514' THEN
+            GET STACKED DIAGNOSTICS v_nome_constraint = CONSTRAINT_NAME;
+            IF v_nome_constraint = 'ck_historico_pedido_imutavel' THEN
+                RAISE NOTICE 'BARRADO (esperado - RN08/RR11 TRUNCATE historico_pedido): %', SQLERRM;
+            ELSE
+                RAISE;
+            END IF;
+    END;
+
+    BEGIN
+        UPDATE historico_entrega
+           SET data_hora = data_hora
+         WHERE FALSE;
+        RAISE EXCEPTION 'Falhou: UPDATE em nível de instrução em historico_entrega foi aceito';
+    EXCEPTION
+        WHEN SQLSTATE '23514' THEN
+            GET STACKED DIAGNOSTICS v_nome_constraint = CONSTRAINT_NAME;
+            IF v_nome_constraint = 'ck_historico_entrega_imutavel' THEN
+                RAISE NOTICE 'BARRADO (esperado - RN08/RR11 STATEMENT UPDATE historico_entrega): %', SQLERRM;
+            ELSE
+                RAISE;
+            END IF;
+    END;
+
+    BEGIN
+        TRUNCATE historico_entrega;
+        RAISE EXCEPTION 'Falhou: TRUNCATE em historico_entrega foi aceito';
+    EXCEPTION
+        WHEN SQLSTATE '23514' THEN
+            GET STACKED DIAGNOSTICS v_nome_constraint = CONSTRAINT_NAME;
+            IF v_nome_constraint = 'ck_historico_entrega_imutavel' THEN
+                RAISE NOTICE 'BARRADO (esperado - RN08/RR11 TRUNCATE historico_entrega): %', SQLERRM;
+            ELSE
+                RAISE;
+            END IF;
     END;
 
     RAISE NOTICE 'PASSOU: verificação dos gatilhos de Auditoria (RN04, RN08, RR11)';
