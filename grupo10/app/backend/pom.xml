@@ -146,6 +146,8 @@
                         <configFile>${project.basedir}/flyway.conf</configFile>
                     </configFiles>
                     <sqlMigrationSeparator>_</sqlMigrationSeparator>
+                    <baselineOnMigrate>true</baselineOnMigrate>
+                    <baselineVersion>02</baselineVersion>
                 </configuration>
                 <dependencies>
                     <dependency>

@@ -36,10 +36,9 @@ docker compose -f docker/docker-compose.yml down -v
 docker compose -f docker/docker-compose.yml up -d
 ```
 
-> **Importante:** aguarde a carga inicial concluir (`docker logs postgres-dev` exibindo `PostgreSQL init process complete`), ou inicie com um banco limpo para o Flyway aplicar `01_esquema.sql`, `02_carga.sql`, `05_visoes.sql`, `06_triggers.sql` e `07_indices.sql` automaticamente durante o build do backend (`mvn verify`).
-> Caso deseje deixar o Flyway gerenciar todas as migrações a partir de um banco vazio após subir o container:
+> **Importante:** aguarde a carga inicial concluir (`docker logs postgres-dev` exibindo `PostgreSQL init process complete`). Como o `docker-compose.yml` já inicializa `01_esquema.sql` e `02_carga.sql`, o Flyway está configurado com `baselineOnMigrate=true` (`baselineVersion=02`), assumindo a base inicial automaticamente e aplicando `05_visoes.sql`, `06_triggers.sql` e `07_indices.sql` no build (`mvn verify`). Caso já tenha aplicado `05`/`06`/`07` manualmente via `psql` antes, reinicie o banco limpo com:
 > ```bash
-> docker exec -i postgres-dev psql -U sistemaRoteamento -d postgres -c "DROP DATABASE IF EXISTS roteamento_db; CREATE DATABASE roteamento_db;"
+> docker exec -i postgres-dev psql -U sistemaRoteamento -d postgres -c "DROP DATABASE IF EXISTS roteamento_db;" -c "CREATE DATABASE roteamento_db;"
 > ```
 
 ### 3. Compilar o Frontend (opcional — gera os arquivos estáticos em `backend/src/main/resources/static`)
