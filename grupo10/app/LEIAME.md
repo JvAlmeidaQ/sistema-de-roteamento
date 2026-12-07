@@ -12,13 +12,72 @@ Protótipo web com **2 telas principais**, construído em **Spring Boot 3.5 (Jav
 
 ## Pré-requisitos
 
-- **Docker** e **Docker Compose** (PostgreSQL 18 na porta `5433`)
+- **Docker** (PostgreSQL 18 na porta `5433`) ou **PostgreSQL 18** local
 - **Java 21** e **Maven 3.9+**
-- **Node.js 20+** e **npm** (para recompilar o frontend estático, se necessário)
+- **Node.js 20+** e **npm** (obrigatório apenas se clonar via Git; no `grupo10.zip` o frontend já vai pré-compilado)
 
 ---
 
-## Passo a passo para execução
+## Opção 1 — Execução via pacote compactado (`grupo10.zip`)
+
+Use esta opção caso tenha recebido apenas o arquivo `grupo10.zip` (sem `docker-compose.yml` nem `.env.example`). Após descompactar o arquivo, entre na pasta **`grupo10/`**:
+
+```bash
+unzip grupo10.zip
+cd grupo10
+```
+
+### 1. Subir o banco PostgreSQL 18 (Docker) e definir a senha
+
+```bash
+export POSTGRES_PASSWORD=postgres
+
+docker rm -f postgres-bd 2>/dev/null || true
+docker run -d --name postgres-bd \
+  -e POSTGRES_USER=sistemaRoteamento \
+  -e POSTGRES_PASSWORD="$POSTGRES_PASSWORD" \
+  -e POSTGRES_DB=roteamento_db \
+  -p 5433:5432 \
+  -v "$(pwd)/sql/01_esquema.sql:/docker-entrypoint-initdb.d/01_esquema.sql:ro" \
+  -v "$(pwd)/sql/02_carga.sql:/docker-entrypoint-initdb.d/02_carga.sql:ro" \
+  postgres:18
+```
+
+> **Importante:** aguarde a carga inicial concluir (`docker logs postgres-bd` exibindo `PostgreSQL init process complete`). O Flyway está configurado com `baselineOnMigrate=true` (`baselineVersion=02`), assumindo `01_esquema.sql` e `02_carga.sql` automaticamente e aplicando `05_visoes.sql`, `06_triggers.sql` e `07_indices.sql` durante o build do Maven (`mvn verify`).
+>
+> *Caso prefira usar um PostgreSQL 18 já instalado localmente (por exemplo, na porta `5432`):* crie o banco `roteamento_db` pertencente ao usuário `sistemaRoteamento`, execute `sql/01_esquema.sql` e `sql/02_carga.sql` via `psql`, exporte `POSTGRES_PASSWORD` e `DB_URL=jdbc:postgresql://localhost:5432/roteamento_db` e passe `-Ddb.url="$DB_URL"` no comando `mvn -B clean verify`.
+
+### 2. Recompilar o Frontend *(opcional no `grupo10.zip`)*
+
+Os arquivos estáticos do frontend (`backend/src/main/resources/static/`) já acompanham o `grupo10.zip`. Só execute os comandos abaixo se desejar recompilar o frontend manualmente:
+
+```bash
+cd app/frontend
+npm install
+npm run build:bd
+cd ../..
+```
+
+### 3. Gerar código jOOQ e executar o Backend
+
+```bash
+cd app/backend
+mvn -B clean verify
+mvn spring-boot:run
+```
+
+> Mantenha `POSTGRES_PASSWORD` exportada no mesmo terminal em que rodar `mvn` (ou passe `-DPOSTGRES_PASSWORD=postgres`). O servidor ficará disponível em **http://localhost:8080**.
+
+---
+
+## Opção 2 — Execução via clone do repositório Git (`branch release/bd`)
+
+Use esta opção se preferir clonar o repositório completo do projeto:
+
+```bash
+git clone -b release/bd https://github.com/JvAlmeidaQ/sistema-de-roteamento.git
+cd sistema-de-roteamento
+```
 
 ### 1. Configurar variáveis de ambiente na raiz do repositório
 
@@ -27,7 +86,7 @@ cp .env.example .env
 # Edite .env definindo POSTGRES_PASSWORD (ex.: POSTGRES_PASSWORD=postgres)
 ```
 
-### 2. Subir o banco PostgreSQL 18 via Docker
+### 2. Subir o banco PostgreSQL 18 via Docker Compose
 
 A partir da **raiz do repositório**:
 
@@ -41,7 +100,9 @@ docker compose -f docker/docker-compose.yml up -d
 > docker exec -i postgres-dev psql -U sistemaRoteamento -d postgres -c "DROP DATABASE IF EXISTS roteamento_db;" -c "CREATE DATABASE roteamento_db;"
 > ```
 
-### 3. Compilar o Frontend (opcional — gera os arquivos estáticos em `backend/src/main/resources/static`)
+### 3. Compilar o Frontend *(obrigatório no clone via Git)*
+
+A pasta `backend/src/main/resources/static/` é ignorada pelo `.gitignore` e precisa ser gerada antes de rodar o backend:
 
 ```bash
 cd grupo10/app/frontend

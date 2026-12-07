@@ -345,7 +345,7 @@ Gatilho \\
 \textbf{RN05} &
 A soma da parcela da loja, da comissão do entregador e da taxa da plataforma deve
 ser igual ao valor total pago pelo pedido. &
-Restrição (DDL) \\
+Restrição (DDL) e Gatilho \\
 
 \textbf{RN06} &
 A nota dada na Avaliação (para a Loja ou para o Entregador) deve ser
@@ -506,22 +506,22 @@ Abaixo estão as restrições e regras de negócio que não podem ser aplicadas 
 \endhead
 
 \multicolumn{3}{|l|}{\textit{Cardinalidade e Limites Máximas}} \\ \hline
-RR01 & Um \textsc{Lojista} deve possuir ao menos uma \textsc{Loja}. Não é permitido excluir ou transferir sua última loja. & Gatilho Adiado \\ \hline
-RR02 & Uma \textsc{Rota} deve ser composta por, no máximo, duas entregas simultâneas. & Gatilho (BEFORE INSERT) \\ \hline
+RR01 & Um \textsc{Lojista} deve possuir ao menos uma \textsc{Loja}. Não é permitido excluir ou transferir sua última loja. & Não implementada por gatilho nesta entrega \\ \hline
+RR02 & Uma \textsc{Rota} deve ser composta por, no máximo, duas entregas. & Gatilho (7.2; \texttt{sql/06\_triggers.sql}) \\ \hline
 
 \multicolumn{3}{|l|}{\textit{Validações Multi-Tabelas e Pertencimento}} \\ \hline
-RR03 & O \texttt{id\_endereco} de um \textsc{Pedido} deve, obrigatoriamente, pertencer ao conjunto de endereços cadastrados por aquele cliente em \textsc{Pessoa\_Endereco}. & Gatilho (BEFORE INSERT) \\ \hline
-RR04 & Um \textsc{Pedido} só pode ser criado se o status de funcionamento da \textsc{Loja} for aberto e se os produtos estiverem ativos no catálogo. & Aplicação \\ \hline
+RR03 & O \texttt{id\_endereco} de um \textsc{Pedido} deve, obrigatoriamente, pertencer ao conjunto de endereços cadastrados por aquele cliente em \textsc{Pessoa\_Endereco}. & Gatilho (7.2; \texttt{sql/06\_triggers.sql}) \\ \hline
+RR04 & Um \textsc{Pedido} só pode ser criado se o status de funcionamento da \textsc{Loja} for aberto e se os produtos estiverem ativos no catálogo. & Gatilho (7.2) e Aplicação \\ \hline
 RR05 & Se um \textsc{Entregador} possuir uma entrega com status atrasado, o sistema deve bloqueá-lo de assumir novas rotas. & Aplicação \\ \hline
 
 \multicolumn{3}{|l|}{\textit{Mudança de Estados/Fases}} \\ \hline
-RR06 & O status de um \textsc{Pedido} e de uma \textsc{Entrega} devem obedecer rigorosamente ao fluxo de transição predefinido (ex: \textit{solicitado} $\rightarrow$ \textit{aceito}), proibindo saltos indevidos. & Gatilho (BEFORE UPDATE) \\ \hline
-RR07 & A \textsc{Entrega} só pode ser criada se o \textsc{Pedido} correspondente estiver pago e com o status de preparo finalizado (\textit{pronto}). & Gatilho (BEFORE INSERT) \\ \hline
-RR08 & \textsc{Avaliacao} de (Loja/Entregador) e \textsc{Divisao\_Pagamento} só podem ser registradas caso a \textsc{Entrega} do pedido esteja concluída (\textit{entregue}). & Gatilho (BEFORE INSERT) \\ \hline
+RR06 & O status de um \textsc{Pedido} e de uma \textsc{Entrega} devem obedecer rigorosamente ao fluxo de transição predefinido (ex: \textit{solicitado} $\rightarrow$ \textit{aceito}), proibindo saltos indevidos. & Gatilho (BEFORE INSERT/\allowbreak{}UPDATE; 7.2) \\ \hline
+RR07 & A \textsc{Entrega} só pode ser criada se o \textsc{Pedido} correspondente estiver pago e com o status de preparo finalizado (\textit{pronto}). & Gatilho (BEFORE/\allowbreak{}AFTER INSERT/\allowbreak{}UPDATE; 7.2) \\ \hline
+RR08 & \textsc{Avaliacao} de (Loja/Entregador) e \textsc{Divisao\_Pagamento} só podem ser registradas caso a \textsc{Entrega} do pedido esteja concluída (\textit{entregue}). & Gatilho (BEFORE INSERT/\allowbreak{}UPDATE; 7.2) \\ \hline
 
 \multicolumn{3}{|l|}{\textit{"Prints"  e Cálculos}} \\ \hline
-RR09 & O \texttt{valor\_unitario} do item e a \texttt{taxa\_entrega} no \textsc{Pedido} devem ser copiados dos valores atuais da loja e do produto no momento da compra, não podendo ser alterados via chave estrangeira. & Gatilho / Aplicação \\ \hline
-RR10 & Os valores totais armazenados em \textsc{Pedido} e \textsc{Divisao\_Pagamento} devem corresponder exatamente à soma dos valores unitários dos itens mais as taxas aplicáveis. & Gatilho Adiado \\ \hline
+RR09 & O \texttt{valor\_unitario} do item e a \texttt{taxa\_entrega} no \textsc{Pedido} devem ser copiados dos valores atuais da loja e do produto no momento da compra, não podendo ser alterados via chave estrangeira. & Gatilho (\texttt{valor\_\allowbreak{}unitario} em \texttt{item\_\allowbreak{}pedido}, 7.2) e Aplicação (\texttt{taxa\_\allowbreak{}entrega} em \texttt{pedido}) \\ \hline
+RR10 & Os valores totais armazenados em \textsc{Pedido} e \textsc{Divisao\_Pagamento} devem corresponder exatamente à soma dos valores unitários dos itens mais as taxas aplicáveis. & CHECK no DDL (\texttt{ck\_\allowbreak{}pedido\_\allowbreak{}valor\_\allowbreak{}total}, \texttt{ck\_\allowbreak{}divisao\_\allowbreak{}pagamento\_\allowbreak{}soma}), gatilho \texttt{comercio\_\allowbreak{}validar\_\allowbreak{}pos\_\allowbreak{}entrega} (RN05, 7.2) para a divisão contra o pedido e Aplicação para o subtotal a partir dos itens \\ \hline
 
 \multicolumn{3}{|l|}{\textit{Imutabilidade e Historico}} \\ \hline
 RR11 & Os registros nas tabelas \textsc{Historico\_Pedido} e \textsc{Historico\_Entrega} são imutáveis. & Gatilho \\ \hline
@@ -663,9 +663,9 @@ Nas quatro relações abaixo, a decomposição é possível, preservaria as depe
 
 \item \textbf{\textsc{Produto\_Categoria}} (\texttt{id\_produto} $\rightarrow$ \texttt{id\_loja}): O raciocínio é o mesmo do item anterior. A manutenção do \texttt{id\_loja} permite definir chaves estrangeiras compostas que garantem que o produto e a categoria associados pertencem à mesma loja. Sem esse atributo, a validação dessa regra dependeria de um mecanismo adicional, como um gatilho.
 
-\item \textbf{\textsc{Pedido}} (\{\texttt{subtotal, taxa\_entrega, taxa\_servico}\} $\rightarrow$ \texttt{valor\_total}): Embora o \texttt{valor\_total} seja funcionalmente determinado pelos demais atributos, guardar esse atributo permite preservar o valor financeiro consolidado do pedido, evitando a necessidade de se fazer calculos a cada consulta. Esse valor será a referência utilizada no processamento da divisão de pagamentos. Sua consistência é garantida por restrições de domínio (\texttt{CHECK}) e pelo gatilho de consolidação financeira (RR10).
+\item \textbf{\textsc{Pedido}} (\{\texttt{subtotal, taxa\_entrega, taxa\_servico}\} $\rightarrow$ \texttt{valor\_total}): Embora o \texttt{valor\_total} seja funcionalmente determinado pelos demais atributos, guardar esse atributo permite preservar o valor financeiro consolidado do pedido, evitando a necessidade de se fazer calculos a cada consulta. Esse valor será a referência utilizada no processamento da divisão de pagamentos. Sua consistência aritmética é garantida pela restrição \texttt{CHECK} (\texttt{ck\_pedido\_valor\_total} em \texttt{sql/01\_esquema.sql}), enquanto o \texttt{subtotal} a partir dos itens é calculado pela aplicação e conferido na divisão pós-entrega pelo gatilho da Seção~7.2.
 
-\item \textbf{\textsc{Divisao\_Pagamento}} (\{\texttt{parcela\_loja, comissao\_entregador, taxa\_plataforma}\} $\rightarrow$ \texttt{valor\_total}): A manutenção do \texttt{valor\_total} na própria relação permite validar, por meio de uma restrição \texttt{CHECK}, que a soma das parcelas corresponde ao total da divisão de pagamento (RN05). Sem essa coluna/campo, a validação dependeria de um mecanismo adicional. O gatilho da RR10 garante que o total registrado nessa relação corresponda ao valor consolidado em \textsc{Pedido}.
+\item \textbf{\textsc{Divisao\_Pagamento}} (\{\texttt{parcela\_loja, comissao\_entregador, taxa\_plataforma}\} $\rightarrow$ \texttt{valor\_total}): A manutenção do \texttt{valor\_total} na própria relação permite validar, por meio de uma restrição \texttt{CHECK}, que a soma das parcelas corresponde ao total da divisão de pagamento (RN05). Sem essa coluna/campo, a validação dependeria de um mecanismo adicional. O gatilho \texttt{comercio\_validar\_pos\_entrega} (\texttt{trg\_divisao\_pagamento\_10\_validar}, Seção~7.2, rotulado como RN05 em \texttt{sql/06\_triggers.sql}) garante que o total e a comissão registrados nessa relação correspondam aos valores consolidados em \textsc{Pedido}.
 \end{itemize}
 
 Existem outras redundâncias entre relações que não configuram violações de normalização, pois representam informações de histórico preservadas de forma intencional . É o caso do \texttt{valor\_unitario} copiado para \textsc{Item\_Pedido}, que preserva o preço exato praticado no momento da compra (RR09), e dos atributos \texttt{complemento\_entrega} e \texttt{referencia\_entrega} em \textsc{Pedido}, que preservam as instruções originais de entrega, independentemente de alterações posteriores no cadastro de endereços do cliente.
@@ -891,9 +891,11 @@ Comércio e Finanças, Logística e Auditoria
 \end{center}
 
 O DDL implementa as regras declarativas: RN05, RN06/RR15, RN07, RN09/RR13,
-RN10/RR14, RR10 (verificação aritmética por \texttt{CHECK}) e parcialmente a
-RR03 (por chave estrangeira). As regras dinâmicas (RN02, RN04 automática, RN08,
-RN12 e RN13) serão implementadas por gatilhos em etapa posterior.
+RN10/RR14 e RR10 (verificação aritmética por \texttt{CHECK}); quanto à RR03, a
+FK \texttt{pedido.id\_endereco} $\rightarrow$ \texttt{endereco} garante só a
+existência do endereço e a titularidade é validada por gatilho (7.2). As regras
+dinâmicas (RN02/RR02, RN04 automática, RN08, RN12 e RN13) são implementadas
+por gatilho (7.2; \texttt{sql/06\_triggers.sql}).
 
 \subsection{Carga de dados}
 O povoamento é feito por \texttt{sql/02\_carga.sql}, que insere as tabelas em
@@ -1532,156 +1534,90 @@ INNER JOIN pedido p
 % =====================================================================
 % Seção 7.2 e 7.3 (Gatilhos e Verificação) — E6
 % =====================================================================
+\lstdefinestyle{e6codigo}{
+  basicstyle=\ttfamily\scriptsize,
+  breaklines=true,
+  breakatwhitespace=false,
+  columns=fullflexible,
+  keepspaces=true,
+  showstringspaces=false,
+  frame=single,
+  framerule=0.3pt,
+  rulecolor=\color{black!30},
+  aboveskip=0.5\baselineskip,
+  belowskip=0.6\baselineskip
+}
+
 \subsection{Gatilhos e Funções}
 \label{sec:gatilhos}
 
-Para garantir regras de integridade que ultrapassam o alcance de cláusulas declarativas (\texttt{CHECK}, \texttt{UNIQUE} e \texttt{FOREIGN KEY}), bem como regras de derivação e sincronização automática entre tabelas, implementamos \textbf{14 funções PL/pgSQL} e \textbf{18 gatilhos} no script \texttt{sql/06\_\allowbreak{}triggers.sql}, seguindo a ordenação dos cinco subdomínios definida em \texttt{01\_\allowbreak{}esquema.sql}. Todas as violações de domínio disparam exceções padronizadas com \texttt{SQLSTATE = '23514'} (\texttt{check\_\allowbreak{}violation}) e nome de restrição explícito (\texttt{CONSTRAINT}), permitindo verificação determinística em testes e tratamento uniforme na aplicação.
+Foram implementadas \textbf{14 funções PL/pgSQL} e \textbf{18 gatilhos} em \texttt{sql/06\_\allowbreak{}triggers.sql} (mesma ordem dos subdomínios de \texttt{01\_\allowbreak{}esquema.sql}), disparando \texttt{SQLSTATE = '23514'} com \texttt{CONSTRAINT} explícito nas violações de integridade. A Tabela~\ref{tab:resumo-gatilhos} resume o conjunto (incluindo \texttt{RR12}, que bloqueia \texttt{UPDATE} de localização em \texttt{endereco} via \texttt{OLD}/\texttt{NEW}, e \texttt{RN08/\allowbreak{}RR11}, que impõe imutabilidade \textit{append-only} em \texttt{historico\_\allowbreak{}pedido} e \texttt{historico\_\allowbreak{}entrega} via gatilhos por linha e por instrução).
 
-A Tabela~\ref{tab:resumo-gatilhos} sintetiza o conjunto de gatilhos implementados, diferenciando as restrições de integridade (e por que uma restrição declarativa \texttt{CHECK}, \texttt{UNIQUE} ou \texttt{FOREIGN KEY} não resolve o caso) das regras de derivação e sincronização automática.
-
+\begingroup
+\setlength{\tabcolsep}{4pt}
 \begin{table}[htbp]
 \centering
 \caption{Resumo dos gatilhos definidos em \texttt{06\_triggers.sql}.}
 \label{tab:resumo-gatilhos}
 \scriptsize
-\begin{tabular}{@{}p{0.25\textwidth}p{0.21\textwidth}p{0.17\textwidth}p{0.29\textwidth}@{}}
+\begin{tabular}{@{} >{\raggedright\arraybackslash}p{0.25\textwidth} >{\raggedright\arraybackslash}p{0.20\textwidth} >{\raggedright\arraybackslash}p{0.16\textwidth} >{\raggedright\arraybackslash}p{0.31\textwidth} @{}}
 \toprule
 \textbf{Gatilho / Função} & \textbf{Tabela e Evento} & \textbf{Regra (Seção 2)} & \textbf{Por que restrição declarativa não resolve / Regra derivada} \\
 \midrule
 \texttt{trg\_\allowbreak{}endereco\_\allowbreak{}localizacao\_\allowbreak{}imutavel} & \texttt{endereco} (\texttt{BEFORE UPDATE}) & RR12 & Exige comparar \texttt{OLD} e \texttt{NEW} para impedir alteração de localização mantendo outras colunas editáveis. \\
 \texttt{ct\_\allowbreak{}catalogo\_\allowbreak{}produto\_\allowbreak{}exige\_\allowbreak{}categoria} / \texttt{ct\_\allowbreak{}catalogo\_\allowbreak{}associacao\_\allowbreak{}exige\_\allowbreak{}categoria} & \texttt{produto} (\texttt{AFTER INSERT}) e \texttt{produto\_\allowbreak{}categoria} (\texttt{AFTER DELETE/UPDATE}) & Cardinalidade mínima 1 Produto--Categoria & \texttt{CHECK}/\texttt{FK} não impedem inserir pai sem filho nem excluir o último vínculo em tabela associativa; requer \texttt{CONSTRAINT TRIGGER DEFERRABLE}. \\
-\texttt{trg\_\allowbreak{}pedido\_\allowbreak{}10\_\allowbreak{}validar} & \texttt{pedido} (\texttt{BEFORE INSERT/UPDATE}) & RR03 e RR06 & Em RR03, FK composta impediria o cliente de excluir vínculo em \texttt{pessoa\_\allowbreak{}endereco} preservando pedidos históricos; em RR06, compara \texttt{OLD.status}/\texttt{NEW.status} e verifica \texttt{entrega}. \\
+\texttt{trg\_\allowbreak{}pedido\_\allowbreak{}10\_\allowbreak{}validar} & \texttt{pedido} (\texttt{BEFORE INSERT/UPDATE}) & RR03 e RR06 & Em RR03, FK composta impediria desvincular endereço em \texttt{pessoa\_\allowbreak{}endereco} preservando pedidos; em RR06, valida estado inicial, \texttt{OLD}/\texttt{NEW} e \texttt{entrega}. \\
 \texttt{trg\_\allowbreak{}item\_\allowbreak{}pedido\_\allowbreak{}10\_\allowbreak{}validar} & \texttt{item\_\allowbreak{}pedido} (\texttt{BEFORE INSERT/UPDATE}) & RN01/\allowbreak{}RR04 e RR09 & Consulta \texttt{ativo} e \texttt{preco} vigentes na tabela \texttt{produto}. \\
-\texttt{trg\_\allowbreak{}divisao\_\allowbreak{}pagamento\_\allowbreak{}10\_\allowbreak{}validar}, \texttt{trg\_\allowbreak{}avaliacao\_\allowbreak{}loja\_\allowbreak{}10\_\allowbreak{}validar}, \texttt{trg\_\allowbreak{}avaliacao\_\allowbreak{}entregador\_\allowbreak{}10\_\allowbreak{}validar} & \texttt{divisao\_\allowbreak{}pagamento}, \texttt{avaliacao\_\allowbreak{}loja}, \texttt{avaliacao\_\allowbreak{}entregador} (\texttt{BEFORE INSERT/UPDATE}) & RN13/\allowbreak{}RR08 e RN05 & Exigem \texttt{pedido.status = 'concluido'} e entrega \texttt{'entregue'} em outras tabelas, além de conferir valores monetários do pedido. \\
+\texttt{trg\_\allowbreak{}divisao\_\allowbreak{}pagamento\_\allowbreak{}10\_\allowbreak{}validar}, \texttt{trg\_\allowbreak{}avaliacao\_\allowbreak{}loja\_\allowbreak{}10\_\allowbreak{}validar}, \texttt{trg\_\allowbreak{}avaliacao\_\allowbreak{}entregador\_\allowbreak{}10\_\allowbreak{}validar} & \texttt{divisao\_\allowbreak{}pagamento}, \texttt{avaliacao\_\allowbreak{}loja}, \texttt{avaliacao\_\allowbreak{}entregador} (\texttt{BEFORE INSERT/UPDATE}) & RN13/\allowbreak{}RR08 e RN05 & Exigem \texttt{pedido.status = 'concluido'} e entrega \texttt{'entregue'} em outras tabelas, além de conferir valores do pedido. \\
 \texttt{trg\_\allowbreak{}entrega\_\allowbreak{}10\_\allowbreak{}validar} & \texttt{entrega} (\texttt{BEFORE INSERT/UPDATE}) & RN12/\allowbreak{}RR07 e RR06 & Verifica \texttt{pedido.status = 'pronto'} com \texttt{FOR SHARE} e valida transições de \texttt{OLD.status}/\texttt{NEW.status}. \\
-\texttt{trg\_\allowbreak{}entrega\_\allowbreak{}20\_\allowbreak{}limitar\_\allowbreak{}rota} & \texttt{entrega} (\texttt{BEFORE INSERT/UPDATE}) & RN02/\allowbreak{}RR02 & Conta entregas associadas à rota com bloqueio concorrente em \texttt{rota}. \\
-\texttt{trg\_\allowbreak{}pedido\_\allowbreak{}logistica\_\allowbreak{}gerar\_\allowbreak{}entrega} & \texttt{pedido} (\texttt{AFTER INSERT/UPDATE}) & RN12/\allowbreak{}RR07 & Regra de derivação automática: gera a entrega inicial e calcula \texttt{previsao\_\allowbreak{}entrega} via \texttt{loja.tempo\_\allowbreak{}entrega\_\allowbreak{}estimado}. \\
-\texttt{trg\_\allowbreak{}entrega\_\allowbreak{}30\_\allowbreak{}concluir\_\allowbreak{}pedido} & \texttt{entrega} (\texttt{AFTER UPDATE}) & Sincronia Entrega--Pedido & Regra de sincronização automática: propaga \texttt{entrega.status = 'entregue'} para \texttt{pedido.status = 'concluido'}. \\
-\texttt{trg\_\allowbreak{}historico\_*\allowbreak{}\_10\_\allowbreak{}imutavel} e \texttt{\_20\_\allowbreak{}imutavel\_\allowbreak{}stmt} & \texttt{historico\_\allowbreak{}pedido} e \texttt{historico\_\allowbreak{}entrega} (\texttt{BEFORE UPDATE/DELETE/TRUNCATE}) & RN08/\allowbreak{}RR11 & Imutabilidade \textit{append-only}: bloqueia alterações e remoções linha a linha e em nível de instrução (\texttt{TRUNCATE}). \\
-\texttt{trg\_\allowbreak{}pedido\_\allowbreak{}20\_\allowbreak{}auditoria\_\allowbreak{}registrar\_\allowbreak{}historico} e \texttt{trg\_\allowbreak{}entrega\_\allowbreak{}25\_\allowbreak{}auditoria\_\allowbreak{}registrar\_\allowbreak{}historico} & \texttt{pedido} e \texttt{entrega} (\texttt{AFTER INSERT/UPDATE}) & RN04 & Regra de derivação automática: grava cada criação e mudança de status nas tabelas históricas. \\
+\texttt{trg\_\allowbreak{}entrega\_\allowbreak{}20\_\allowbreak{}limitar\_\allowbreak{}rota} & \texttt{entrega} (\texttt{BEFORE INSERT/UPDATE}) & RN02/\allowbreak{}RR02 & Conta entregas da rota com bloqueio concorrente em \texttt{rota}. \\
+\texttt{trg\_\allowbreak{}pedido\_\allowbreak{}logistica\_\allowbreak{}gerar\_\allowbreak{}entrega} & \texttt{pedido} (\texttt{AFTER INSERT/UPDATE}) & RN12/\allowbreak{}RR07 & Regra de derivação: gera entrega inicial e calcula \texttt{previsao\_\allowbreak{}entrega} via \texttt{loja.tempo\_\allowbreak{}entrega\_\allowbreak{}estimado}. \\
+\texttt{trg\_\allowbreak{}entrega\_\allowbreak{}30\_\allowbreak{}concluir\_\allowbreak{}pedido} & \texttt{entrega} (\texttt{AFTER UPDATE}) & Sincronia Entrega--Pedido & Regra de sincronização: propaga \texttt{entrega.status = 'entregue'} para \texttt{pedido.status = 'concluido'}. \\
+\texttt{trg\_\allowbreak{}historico\_*\allowbreak{}\_10\_\allowbreak{}imutavel} e \texttt{\_20\_\allowbreak{}imutavel\_\allowbreak{}stmt} & \texttt{historico\_\allowbreak{}pedido} e \texttt{historico\_\allowbreak{}entrega} (\texttt{BEFORE UPDATE/DELETE/TRUNCATE}) & RN08/\allowbreak{}RR11 & Imutabilidade \textit{append-only}: bloqueia alterações e remoções por linha e por instrução (\texttt{TRUNCATE}). \\
+\texttt{trg\_\allowbreak{}pedido\_\allowbreak{}20\_\allowbreak{}auditoria\_\allowbreak{}registrar\_\allowbreak{}historico} e \texttt{trg\_\allowbreak{}entrega\_\allowbreak{}25\_\allowbreak{}auditoria\_\allowbreak{}registrar\_\allowbreak{}historico} & \texttt{pedido} e \texttt{entrega} (\texttt{AFTER INSERT/UPDATE}) & RN04 & Regra de derivação: registra criação e transições nas tabelas de histórico. \\
 \bottomrule
 \end{tabular}
 \end{table}
+\endgroup
 
-\subsubsection*{Detalhamento dos gatilhos centrais e decisões técnicas}
+Por priorização, não foram implementadas por gatilho as regras da Seção 2 previstas como gatilho adiado que não constam em \texttt{06\_\allowbreak{}triggers.sql}: RR01 (mínimo de uma loja por lojista) e o somatório de itens em \texttt{pedido.subtotal} da RR10 (os totais internos usam \texttt{CHECK} em \texttt{01\_\allowbreak{}esquema.sql}, a divisão contra o pedido usa \texttt{comercio\_\allowbreak{}validar\_\allowbreak{}pos\_\allowbreak{}entrega} e o subtotal é calculado pela aplicação).
 
 \begin{itemize}[leftmargin=1.5em]
-  \item \textbf{RR03 (Vínculo cliente--endereço apenas na compra):} uma chave estrangeira composta \texttt{pedido(id\_cliente, id\_endereco)} $\rightarrow$ \texttt{pessoa\_endereco} impediria o cliente de desvincular ou remover um endereço antigo de \texttt{pessoa\_\allowbreak{}endereco} depois de ter feito pedidos naquele local. Como o pedido preserva o endereço utilizado historicamente (apontando para \texttt{endereco}), o gatilho \texttt{comercio\_\allowbreak{}validar\_\allowbreak{}pedido} valida o vínculo em \texttt{pessoa\_\allowbreak{}endereco} exclusivamente no \texttt{INSERT} e na eventual troca de endereço, sem travar a manutenção posterior dos endereços do cliente.
-  \item \textbf{RR06 (Máquina de estados de Pedido e Entrega):} além de proibir saltos entre estágios (\texttt{OLD.status} $\rightarrow$ \texttt{NEW.status}), o gatilho \texttt{comercio\_\allowbreak{}validar\_\allowbreak{}pedido} garante duas proteções críticas: (i)~todo pedido deve nascer com \texttt{status = 'solicitado'} no \texttt{INSERT} (\texttt{ck\_\allowbreak{}pedido\_\allowbreak{}estado\_\allowbreak{}inicial}), impedindo inserir pedido já concluído; e (ii)~a transição \texttt{'pronto'} $\rightarrow$ \texttt{'concluido'} no \texttt{UPDATE} exige que exista \texttt{entrega} associada já no estado \texttt{'entregue'}, evitando conclusão manual prematura com entrega ainda em rota e permitindo normalmente a propagação disparada por \texttt{logistica\_\allowbreak{}concluir\_\allowbreak{}pedido}.
-  \item \textbf{RN02/\allowbreak{}RR02 (Máximo de duas entregas por rota e concorrência):} uma alternativa puramente declarativa seria manter uma coluna \texttt{posicao IN (1, 2)} em \texttt{entrega} com \texttt{UNIQUE (id\_rota, posicao)}, mas isso transferiria para a aplicação a responsabilidade de escolher e gerenciar vagas livres em reatribuições ou cancelamentos. Optou-se pelo gatilho \texttt{logistica\_\allowbreak{}limitar\_\allowbreak{}entregas\_\allowbreak{}rota}, que executa \texttt{PERFORM 1 FROM rota ... FOR UPDATE} seguido de \texttt{UPDATE rota SET criada\_em = criada\_em} antes do \texttt{COUNT(*)}. A atualização técnica em \texttt{rota} é necessária porque o \texttt{FOR UPDATE} sozinho serializa bloqueios em \texttt{READ COMMITTED}, mas não gera conflito de serialização (\textit{serialization failure}) em transações concorrentes sob \texttt{REPEATABLE READ}; ao modificar a linha-pai, o MVCC do PostgreSQL detecta qualquer corrida simultânea na mesma rota.
-  \item \textbf{Catálogo (Cardinalidade mínima 1 Produto--Categoria no DER):} diferentemente de vínculos graduais como pessoa--telefone (em que o cadastro da pessoa precede telefones opcionais) ou pedido--item (em que o registro pai em \texttt{pedido} é inserido imediatamente antes dos itens), o domínio de Catálogo exige que nenhum produto exista ao final da transação sem ao menos uma categoria associada. Como restrições \texttt{CHECK} ou \texttt{FK} não impedem inserir um pai sem filhos nem remover o último vínculo em \texttt{produto\_\allowbreak{}categoria}, aplicaram-se dois gatilhos \texttt{CONSTRAINT TRIGGER DEFERRABLE INITIALLY DEFERRED}.
-  \item \textbf{RR12 e RN08/\allowbreak{}RR11 (Imutabilidade):} em \texttt{endereco}, \texttt{BEFORE UPDATE OF logradouro, numero, cep} bloqueia mutação de localização preservando edição de colunas complementares. Nas tabelas históricas, gatilhos \texttt{FOR EACH ROW} (\texttt{UPDATE}/\texttt{DELETE}) combinados a \texttt{FOR EACH STATEMENT} (\texttt{UPDATE}/\texttt{DELETE}/\texttt{TRUNCATE}) asseguram comportamento estritamente \textit{append-only}, inclusive para comandos sem linhas correspondentes ou \texttt{TRUNCATE}.
-  \item \textbf{Derivação automática e granularidade temporal (\texttt{RN04}, \texttt{RN12/\allowbreak{}RR07}):} ao atingir \texttt{'pronto'}, \texttt{logistica\_\allowbreak{}gerar\_\allowbreak{}entrega} cria a entrega inicial calculando \texttt{previsao\_entrega} como \texttt{statement\_timestamp() + make\_interval(mins => tempo\_entrega\_estimado)}. As tabelas históricas registram \texttt{CURRENT\_TIMESTAMP} (timestamp da transação). Em operação normal com autocommit (uma transação por transição de estado), os marcos têm instantes distintos; se todo o ciclo de um pedido fosse executado dentro de uma única transação explícita, os eventos herdariam o mesmo \texttt{CURRENT\_TIMESTAMP} (resultando em duração zero nas consultas de auditoria).
+  \item \textbf{RR03 (\texttt{comercio\_\allowbreak{}validar\_\allowbreak{}pedido}):} uma FK composta \texttt{pedido(id\_cliente, id\_endereco)} $\rightarrow$ \texttt{pessoa\_endereco} impediria o cliente de remover um endereço antigo mantendo seus pedidos históricos; por isso o gatilho valida o vínculo apenas no \texttt{INSERT} e na troca de endereço.
+  \item \textbf{RR06 (\texttt{comercio\_\allowbreak{}validar\_\allowbreak{}pedido} e \texttt{logistica\_\allowbreak{}validar\_\allowbreak{}entrega}):} exige nascimento em \texttt{'solicitado'} (\texttt{ck\_\allowbreak{}pedido\_\allowbreak{}estado\_\allowbreak{}inicial}), bloqueia saltos de estado via \texttt{OLD}/\texttt{NEW} e só aceita \texttt{'pronto'} $\rightarrow$ \texttt{'concluido'} quando existe entrega com \texttt{status = 'entregue'}.
+  \item \textbf{RN02/\allowbreak{}RR02 (\texttt{logistica\_\allowbreak{}limitar\_\allowbreak{}entregas\_\allowbreak{}rota}):} uma coluna \texttt{posicao IN (1,2)} com \texttt{UNIQUE (id\_rota, posicao)} transferiria a escolha de vagas livres à aplicação; o gatilho usa \texttt{FOR UPDATE} seguido de \texttt{UPDATE rota SET criada\_em = criada\_em} (necessário porque \texttt{FOR UPDATE} sozinho não gera falha de serialização em \texttt{REPEATABLE READ}) antes do \texttt{COUNT(*)}.
+  \item \textbf{Catálogo (\texttt{catalogo\_\allowbreak{}validar\_\allowbreak{}minimo\_\allowbreak{}uma\_\allowbreak{}categoria}):} usa dois \texttt{CONSTRAINT TRIGGER DEFERRABLE INITIALLY DEFERRED} para permitir inserir o produto antes de vinculá-lo em \texttt{produto\_\allowbreak{}categoria} e exigir ao menos uma categoria no \texttt{COMMIT}.
 \end{itemize}
 
-A listagem a seguir exemplifica o fechamento da máquina de estados de \texttt{pedido} (\texttt{RR06}/\texttt{RR03}) e o controle concorrente de \texttt{RN02}:
-
-\begin{lstlisting}[basicstyle=\ttfamily\scriptsize]
-CREATE FUNCTION comercio_validar_pedido()
-RETURNS TRIGGER LANGUAGE plpgsql AS $$
-BEGIN
-    IF TG_OP = 'INSERT' AND NEW.status IS DISTINCT FROM 'solicitado'::status_pedido THEN
-        RAISE EXCEPTION USING ERRCODE = '23514',
-            CONSTRAINT = 'ck_pedido_estado_inicial',
-            MESSAGE = format('RR06: o pedido deve nascer com status solicitado (recebido: %s)', NEW.status);
-    END IF;
-    -- ... validação RR03 em pessoa_endereco ...
-    IF TG_OP = 'UPDATE' AND NEW.status IS DISTINCT FROM OLD.status AND NEW.status IS NOT NULL THEN
-        IF NOT (
-            (OLD.status = 'solicitado' AND NEW.status IN ('aceito', 'recusado'))
-            OR (OLD.status = 'aceito' AND NEW.status = 'pago')
-            OR (OLD.status = 'pago' AND NEW.status = 'em_preparacao')
-            OR (OLD.status = 'em_preparacao' AND NEW.status = 'pronto')
-            OR (OLD.status = 'pronto' AND NEW.status = 'concluido'
-                AND EXISTS (SELECT 1 FROM entrega e WHERE e.id_pedido = NEW.id_pedido AND e.status = 'entregue'))
-        ) THEN
-            RAISE EXCEPTION USING ERRCODE = '23514',
-                CONSTRAINT = 'ck_pedido_transicao_status',
-                MESSAGE = format('RR06: transição inválida de pedido: %s -> %s', OLD.status, NEW.status);
-        END IF;
-    END IF;
-    RETURN NEW;
-END;
-$$;
-
-CREATE FUNCTION logistica_limitar_entregas_rota()
-RETURNS TRIGGER LANGUAGE plpgsql AS $$
-BEGIN
-    IF NEW.id_rota IS NULL THEN RETURN NEW; END IF;
-    IF TG_OP = 'UPDATE' AND NEW.id_rota IS NOT DISTINCT FROM OLD.id_rota THEN RETURN NEW; END IF;
-
-    PERFORM 1 FROM rota WHERE id_rota = NEW.id_rota FOR UPDATE;
-    IF NOT FOUND THEN RETURN NEW; END IF;
-    UPDATE rota SET criada_em = criada_em WHERE id_rota = NEW.id_rota;
-
-    IF (SELECT COUNT(*) FROM entrega
-        WHERE id_rota = NEW.id_rota AND id_entrega IS DISTINCT FROM NEW.id_entrega) >= 2 THEN
-        RAISE EXCEPTION USING ERRCODE = '23514',
-            CONSTRAINT = 'ck_rota_maximo_duas_entregas',
-            MESSAGE = 'RN02: uma rota pode possuir no máximo duas entregas';
-    END IF;
-    RETURN NEW;
-END;
-$$;
-\end{lstlisting}
+O código completo consta em \texttt{sql/06\_\allowbreak{}triggers.sql}; quanto às regras de derivação (\texttt{RN04}, \texttt{logistica\_\allowbreak{}gerar\_\allowbreak{}entrega} e \texttt{logistica\_\allowbreak{}concluir\_\allowbreak{}pedido}), \texttt{previsao\_\allowbreak{}entrega} usa \texttt{statement\_timestamp()} e os históricos usam \texttt{CURRENT\_TIMESTAMP}, gerando instantes distintos no fluxo normal em autocommit.
 
 \subsection{Verificação dos Gatilhos}
 \label{sec:verificacao-gatilhos}
 
-Todos os 18 gatilhos foram validados sobre a base oficial carregada por \texttt{01\_\allowbreak{}esquema.sql} e \texttt{02\_\allowbreak{}carga.sql} no \textbf{PostgreSQL 18.7} executando o script transacional \texttt{sql/verificacao\_\allowbreak{}dos\_\allowbreak{}gatilhos.sql} com \texttt{ON\_ERROR\_STOP=1}:
+A validação é executada após \texttt{06\_\allowbreak{}triggers.sql} com \texttt{sql/verificacao\_\allowbreak{}dos\_\allowbreak{}gatilhos.sql} (script transacional encerrado em \texttt{ROLLBACK}, com \texttt{ON\_ERROR\_STOP=1}, incluso em \texttt{sql/}), em que cada caso barrado verifica \texttt{SQLSTATE = '23514'} e \texttt{CONSTRAINT\_NAME} via \texttt{GET STACKED DIAGNOSTICS}. Os comandos abaixo ilustram operações barradas e aceitas:
 
-\begin{lstlisting}[language=bash,basicstyle=\ttfamily\scriptsize]
-docker exec -i postgres-dev psql -U sistemaRoteamento -d roteamento_db -v ON_ERROR_STOP=1 < grupo10/sql/06_triggers.sql
-docker exec -i postgres-dev psql -U sistemaRoteamento -d roteamento_db -v ON_ERROR_STOP=1 < grupo10/sql/verificacao_dos_gatilhos.sql
-\end{lstlisting}
-
-A seguir apresentam-se comandos SQL diretos exemplificando casos barrados e aceitos pelos gatilhos (no script de verificação, cada operação barrada captura \texttt{SQLSTATE = '23514'} e confere explicitamente \texttt{CONSTRAINT\_NAME} via \texttt{GET STACKED DIAGNOSTICS}):
-
-\begin{lstlisting}[basicstyle=\ttfamily\scriptsize]
--- RR12 (Identidade): alteracao de coluna protegida (barrado) vs. coluna complementar (aceito)
-UPDATE endereco SET numero = '999' WHERE id_endereco = 1;           -- BARRADO (SQLSTATE 23514)
+\begin{lstlisting}[style=e6codigo,language=SQL]
+-- RR12 (Identidade): alteracao de coluna protegida (barrada) vs. coluna complementar (aceita)
+UPDATE endereco SET numero = '999' WHERE id_endereco = 1;            -- BARRADO (SQLSTATE 23514)
 UPDATE endereco SET bairro = 'Bairro Corrigido' WHERE id_endereco = 1; -- ACEITO
 
--- Catalogo (cardinalidade minima Produto-Categoria): gatilho adiado barrado no IMMEDIATE
+-- Catalogo (cardinalidade minima): gatilho adiado barra produto sem categoria no IMMEDIATE
 INSERT INTO produto (id_loja, nome, preco) VALUES (1, 'TESTE_CAT_BARRADO', 10.00);
-SET CONSTRAINTS ct_catalogo_produto_exige_categoria IMMEDIATE;       -- BARRADO (SQLSTATE 23514)
+SET CONSTRAINTS ct_catalogo_produto_exige_categoria IMMEDIATE;        -- BARRADO (SQLSTATE 23514)
 
--- RN02 (Logistica): terceira entrega atribuida a mesma rota ja ocupada por 2 entregas
-UPDATE entrega SET status = 'aceita', id_rota = v_rota WHERE id_pedido = v_terceiro_pedido; -- BARRADO
+-- RN02 (Logistica): ids ilustrativos de pedido e rota que ja possui 2 entregas vinculadas
+UPDATE entrega SET status = 'aceita', id_rota = 10 WHERE id_pedido = 200003; -- BARRADO (RN02)
 \end{lstlisting}
 
-A listagem abaixo reproduz os avisos (\texttt{NOTICE}) emitidos pelo PostgreSQL 18.7 durante a execução verificada, cobrindo todos os gatilhos incluindo \texttt{TRUNCATE} e bloqueio em nível de instrução para \texttt{historico\_\allowbreak{}pedido} e \texttt{historico\_\allowbreak{}entrega}:
+A saída completa de \texttt{NOTICE} é gerada ao rodar o script; o excerto abaixo mostra um bloqueio verificado por subdomínio no PostgreSQL 18.7 e as confirmações de aprovação:
 
-\begin{lstlisting}[language={},basicstyle=\ttfamily\scriptsize]
+\begin{lstlisting}[style=e6codigo,language={}]
 NOTICE:  BARRADO (esperado - RR12 numero): RR12: logradouro, número e CEP do endereço 1 não podem ser alterados
-NOTICE:  BARRADO (esperado - RR12 cep): RR12: logradouro, número e CEP do endereço 5 não podem ser alterados
-NOTICE:  PASSOU: verificação do gatilho de Identidade e Contato (RR12)
 NOTICE:  BARRADO (esperado - Catálogo 1A): O produto 601 da loja 1 deve estar associado a pelo menos uma categoria
-NOTICE:  PASSOU (Catálogo 1B): inserção de produto com categoria associada aceita.
-NOTICE:  BARRADO (esperado - Catálogo 2A): O produto 603 da loja 1 deve estar associado a pelo menos uma categoria
-NOTICE:  PASSOU: verificação dos gatilhos de Catálogo (cardinalidade mínima Produto-Categoria)
 NOTICE:  BARRADO (esperado - RR06 estado inicial): RR06: o pedido deve nascer com status solicitado (recebido: concluido)
-NOTICE:  BARRADO (esperado - RR03): RR03: o endereço 1 não está vinculado ao cliente 41
-NOTICE:  BARRADO (esperado - RR09): RR09: valor_unitario (10.00) diverge do preço vigente (9.00) do produto 1
-NOTICE:  BARRADO (esperado - RN01/RR04): RN01/RR04: o produto 20 da loja 4 está inativo para novos pedidos
-NOTICE:  BARRADO (esperado - RR06 pedido): RR06: transição inválida de pedido: solicitado -> pronto
-NOTICE:  BARRADO (esperado - RN13/RR08 avaliacao): RN13/RR08: o pedido 200003 precisa estar concluído com entrega realizada antes do registro pós-entrega
-NOTICE:  BARRADO (esperado - RR06 pronto->concluido sem entrega): RR06: transição inválida de pedido: pronto -> concluido
-NOTICE:  BARRADO (esperado - RN05): RN05: divisão de pagamento do pedido 200003 diverge de valor_total ou taxa_entrega do pedido
-NOTICE:  PASSOU: verificação dos gatilhos de Comércio e Finanças (RR03, RR04, RR06, RR08, RR09, RN05, RN13)
-NOTICE:  BARRADO (esperado - RN12): RN12: a entrega somente pode ser criada para pedido pronto
-NOTICE:  BARRADO (esperado - RR06): Transição inválida de entrega: aguardando_entregador -> a_caminho
 NOTICE:  BARRADO (esperado - RN02): RN02: uma rota pode possuir no máximo duas entregas
-NOTICE:  PASSOU: verificação dos quatro gatilhos de Logística
-NOTICE:  BARRADO (esperado - RN08/RR11 UPDATE historico_pedido): RN08/RR11: registros da tabela historico_pedido são estritamente imutáveis (operação UPDATE bloqueada)
-NOTICE:  BARRADO (esperado - RN08/RR11 DELETE historico_pedido): RN08/RR11: registros da tabela historico_pedido são estritamente imutáveis (operação DELETE bloqueada)
-NOTICE:  BARRADO (esperado - RN08/RR11 UPDATE historico_entrega): RN08/RR11: registros da tabela historico_entrega são estritamente imutáveis (operação UPDATE bloqueada)
-NOTICE:  BARRADO (esperado - RN08/RR11 DELETE historico_entrega): RN08/RR11: registros da tabela historico_entrega são estritamente imutáveis (operação DELETE bloqueada)
-NOTICE:  BARRADO (esperado - RN08/RR11 STATEMENT UPDATE historico_pedido): RN08/RR11: registros da tabela historico_pedido são estritamente imutáveis (operação UPDATE bloqueada)
-NOTICE:  BARRADO (esperado - RN08/RR11 TRUNCATE historico_pedido): RN08/RR11: registros da tabela historico_pedido são estritamente imutáveis (operação TRUNCATE bloqueada)
-NOTICE:  BARRADO (esperado - RN08/RR11 STATEMENT UPDATE historico_entrega): RN08/RR11: registros da tabela historico_entrega são estritamente imutáveis (operação UPDATE bloqueada)
 NOTICE:  BARRADO (esperado - RN08/RR11 TRUNCATE historico_entrega): RN08/RR11: registros da tabela historico_entrega são estritamente imutáveis (operação TRUNCATE bloqueada)
-NOTICE:  PASSOU: verificação dos gatilhos de Auditoria (RN04, RN08, RR11)
+NOTICE:  PASSOU: verificação de todos os subdomínios (Identidade, Catálogo, Comércio, Logística e Auditoria)
 \end{lstlisting}
 
 % =====================================================================
@@ -1693,15 +1629,16 @@ NOTICE:  PASSOU: verificação dos gatilhos de Auditoria (RN04, RN08, RR11)
 \subsection{Índices}
 \label{sec:indices}
 
-Em PostgreSQL, chaves primárias (\texttt{PRIMARY KEY}) e restrições de unicidade (\texttt{UNIQUE}) já criam índices B-tree implícitos no DDL (\texttt{01\_esquema.sql}). Em particular, como \texttt{produto.id\_produto} é gerado por sequência global (\texttt{IDENTITY}), a chave primária \texttt{pk\_\allowbreak{}produto\_\allowbreak{}categoria (id\_produto, id\_categoria)} já atende eficientemente às verificações do gatilho de Catálogo (\texttt{cost=4.29..8.53}), dispensando índice redundante com \texttt{id\_loja} na liderança. Da mesma forma, em \texttt{produto} evitou-se sobreposição mantendo apenas o índice \textit{covering} \texttt{idx\_\allowbreak{}produto\_\allowbreak{}loja\_\allowbreak{}preco}.
+Em PostgreSQL, chaves primárias e restrições \texttt{UNIQUE} já criam índices B-tree implícitos; em particular, \texttt{pk\_\allowbreak{}produto\_\allowbreak{}categoria (id\_produto, id\_categoria)} já atende ao gatilho de Catálogo por ser \texttt{id\_produto} sequência global, dispensando índice extra. Assim, \texttt{sql/07\_indices.sql} define \textbf{9 índices secundários} (8 funcionais para consultas/visões/gatilhos e 1 intencionalmente não usado em \texttt{telefone}), conforme a Tabela~\ref{tab:resumo-indices}.
 
-Assim, o script \texttt{sql/07\_indices.sql} define \textbf{9 índices secundários} (8 voltados às consultas da Seção~6, visões da Seção~7.1 e checagens de gatilho/\texttt{FK}, além de 1 caso didático em tabela pequena para ilustrar descarte de índice pelo otimizador — Tabela~\ref{tab:resumo-indices}).
-
+\begingroup
+\setlength{\tabcolsep}{4pt}
 \begin{table}[htbp]
 \centering
 \caption{Índices secundários criados em \texttt{07\_indices.sql}.}
 \label{tab:resumo-indices}
-\begin{tabular}{@{}p{0.31\textwidth}p{0.25\textwidth}p{0.14\textwidth}p{0.22\textwidth}@{}}
+\scriptsize
+\begin{tabular}{@{} >{\raggedright\arraybackslash}p{0.29\textwidth} >{\raggedright\arraybackslash}p{0.25\textwidth} >{\raggedright\arraybackslash}p{0.14\textwidth} >{\raggedright\arraybackslash}p{0.23\textwidth} @{}}
 \toprule
 \textbf{Índice} & \textbf{Tabela e Colunas} & \textbf{Tipo} & \textbf{Finalidade principal} \\
 \midrule
@@ -1717,69 +1654,57 @@ Assim, o script \texttt{sql/07\_indices.sql} define \textbf{9 índices secundár
 \bottomrule
 \end{tabular}
 \end{table}
+\endgroup
 
 \subsection{Experimentos e Leitura do Plano de Execução}
 \label{sec:experimentos}
 
-\textbf{Ambiente e metodologia:} os experimentos foram executados integralmente no \textbf{PostgreSQL 18.7} (imagem Docker \texttt{postgres:18}, com \texttt{shared\_\allowbreak{}buffers = 128MB} e \texttt{work\_\allowbreak{}mem = 4MB}) sobre a base consolidada (\texttt{01\_\allowbreak{}esquema.sql} + \texttt{02\_\allowbreak{}carga.sql}). Em ambas as fases (antes e depois de \texttt{07\_\allowbreak{}indices.sql}), executou-se \texttt{VACUUM ANALYZE;}, seguido de \textbf{1 rodada de aquecimento} e \textbf{5 rodadas medidas} por consulta com \texttt{EXPLAIN (ANALYZE, BUFFERS)}, garantindo \texttt{shared read=0} (cache igualmente aquecido) e reportando a \textbf{mediana}. Ressalta-se que o campo \texttt{cost} do PostgreSQL é uma \textbf{unidade arbitrária} do planejador (não equivale a milissegundos). Os planos completos constam em \texttt{sql/experimentos.md}.
+Os experimentos rodaram em \textbf{PostgreSQL 18.7} (Docker) sobre \texttt{01\_\allowbreak{}esquema.sql} + \texttt{02\_\allowbreak{}carga.sql}, medindo a \textbf{mediana de 5 execuções} por consulta com cache aquecido (\texttt{shared read=0}) antes e depois de \texttt{07\_\allowbreak{}indices.sql}. O campo \texttt{cost} expressa unidades arbitrárias do otimizador (não milissegundos), e os planos completos constam em \texttt{sql/experimentos.md}.
 
 \begingroup
-\setlength{\tabcolsep}{4pt}
+\setlength{\tabcolsep}{3.5pt}
 \begin{table}[htbp]
 \centering
-\caption{Resumo comparativo (mediana de 5 rodadas aquecidas no PostgreSQL 18.7).}
+\caption{Resumo comparativo (mediana de 5 execuções aquecidas no PostgreSQL 18.7).}
 \label{tab:resumo-experimentos}
 \scriptsize
-\begin{tabular}{@{}p{0.21\textwidth}p{0.14\textwidth}p{0.10\textwidth}p{0.10\textwidth}p{0.17\textwidth}p{0.17\textwidth}@{}}
+\begin{tabular}{@{} >{\raggedright\arraybackslash}p{0.20\textwidth} >{\raggedright\arraybackslash}p{0.14\textwidth} >{\raggedright\arraybackslash}p{0.10\textwidth} >{\raggedright\arraybackslash}p{0.10\textwidth} >{\raggedright\arraybackslash}p{0.17\textwidth} >{\raggedright\arraybackslash}p{0.18\textwidth} @{}}
 \toprule
 \textbf{Consulta} & \textbf{Linhas na tabela} & \textbf{Tempo sem índice} & \textbf{Tempo com índice} & \textbf{Operação antes} & \textbf{Operação depois} \\
 \midrule
-Consulta 5 (preço $>$ média — Catálogo) & \texttt{produto}: 600 & 3,674 ms & 2,990 ms & \texttt{Bitmap Heap Scan} (\texttt{uq\_produto\_loja\_produto}) em \texttt{p2} & \texttt{Index Only Scan} (\texttt{idx\_\allowbreak{}produto\_\allowbreak{}loja\_\allowbreak{}preco}) em \texttt{p2} \\
-Consulta 6 (formas de pagamento — Comércio) & \texttt{pedido}: 200.000 & 24,071 ms & 4,692 ms & \texttt{Parallel Seq Scan} + \texttt{Seq Scan} em \texttt{pedido} & \texttt{Index Only Scan} (\texttt{idx\_\allowbreak{}pedido\_\allowbreak{}concluido\_\allowbreak{}loja\_\allowbreak{}forma}) \\
-Consulta 9 (rotas $< 2$ entregas — Logística) & \texttt{entrega}: 51.315 / \texttt{rota}: 14.366 & 12,022 ms & 12,328 ms & \texttt{Hash Right Join} (\texttt{Seq Scan}) & \texttt{Merge Left Join} (\texttt{pk\_rota} e \texttt{idx\_entrega\_rota}) \\
-Consulta 10 (entregas ativas atrasadas — Logística) & \texttt{entrega}: 51.315 / \texttt{rota}: 14.366 & 4,091 ms & 1,420 ms & \texttt{Seq Scan} em \texttt{entrega} & \texttt{Bitmap Index Scan} + \texttt{Bitmap Heap Scan} \\
-Consulta 11 (aceitos sem pagamento — Auditoria) & \texttt{historico\_pedido}: 656.757 & 62,885 ms & 61,139 ms & \texttt{Parallel Seq Scan} (\texttt{hp\_aceito} e \texttt{hp\_pago}) & \texttt{Bitmap Index Scan} em \texttt{hp\_pago}; \texttt{Parallel Seq Scan} em \texttt{hp\_aceito} \\
-Consulta 12 (entregas após previsão — Auditoria) & \texttt{historico\_entrega}: 137.220 / \texttt{entrega}: 51.315 & 18,567 ms & 13,870 ms & \texttt{Seq Scan} em \texttt{historico\_entrega} & \texttt{Bitmap Index Scan} + \texttt{Bitmap Heap Scan} \\
-Consulta 13 — original (correlacionada, sem índice) & \texttt{historico\_pedido}: 656.757 / \texttt{pedido}: 200.000 & Cancelada em 60 s & — & \texttt{SubPlan 1} correlacionado (\texttt{Parallel Seq Scan} repetido) & \textit{(Substituída pela versão com CTE)} \\
-Consulta 13 — CTE \texttt{duracoes\_pedidos} (sem índice) & \texttt{historico\_pedido}: 656.757 / \texttt{pedido}: 200.000 & 55,306 ms & — & \texttt{Parallel Hash Join} com \texttt{Parallel Seq Scan} & \textit{(Base de comparação para o índice)} \\
-Consulta 13 — CTE \texttt{duracoes\_pedidos} (com índice) & \texttt{historico\_pedido}: 656.757 / \texttt{pedido}: 200.000 & 55,306 ms & 52,579 ms & \texttt{Parallel Seq Scan} em \texttt{hp\_ini} e \texttt{hp\_fim} & \texttt{Bitmap Index Scan} em \texttt{hp\_fim}; \texttt{Parallel Seq Scan} em \texttt{hp\_ini} \\
-Teste — índice descartado (\texttt{telefone.tipo}) & \texttt{telefone}: 495 & 0,089 ms & 0,100 ms & \texttt{Seq Scan} em \texttt{telefone} & \texttt{Seq Scan} (\texttt{idx\_telefone\_tipo} ignorado) \\
+Consulta 5 (preço $>$ média) & \texttt{produto}: 600 & 3,674 ms & 2,990 ms & \texttt{Bitmap Heap Scan} (\texttt{p2}) & \texttt{Index Only Scan} (\texttt{p2}) \\
+Consulta 6 (formas de pagamento) & \texttt{pedido}: 200.000 & 24,071 ms & 4,692 ms & \texttt{Parallel Seq Scan} + \texttt{Seq Scan} & \texttt{Index Only Scan} em \texttt{pedido} \\
+Consulta 9 (rotas $< 2$ entregas) & \texttt{entrega}: 51.315 / \texttt{rota}: 14.366 & 12,022 ms & 12,328 ms & \texttt{Hash Right Join} (\texttt{Seq Scan}) & \texttt{Merge Left Join} (\texttt{Index Scan}) \\
+Consulta 10 (entregas atrasadas) & \texttt{entrega}: 51.315 / \texttt{rota}: 14.366 & 4,091 ms & 1,420 ms & \texttt{Seq Scan} em \texttt{entrega} & \texttt{Bitmap Index Scan} + \texttt{Bitmap Heap Scan} \\
+Consulta 11 (aceitos sem pagamento) & \texttt{historico\_pedido}: 656.757 & 62,885 ms & 61,139 ms & \texttt{Parallel Seq Scan} (\texttt{hp\_aceito}, \texttt{hp\_pago}) & \texttt{Bitmap Index Scan} (\texttt{hp\_pago}); \texttt{Parallel Seq Scan} (\texttt{hp\_aceito}) \\
+Consulta 12 (entregas após previsão) & \texttt{historico\_entrega}: 137.220 / \texttt{entrega}: 51.315 & 18,567 ms & 13,870 ms & \texttt{Seq Scan} em \texttt{historico\_entrega} & \texttt{Bitmap Index Scan} + \texttt{Bitmap Heap Scan} \\
+Consulta 13 (correlacionada, sem índice) & \texttt{historico\_pedido}: 656.757 / \texttt{pedido}: 200.000 & Cancelada em 60 s & — & \texttt{SubPlan 1} correlacionado & \textit{(Substituída pela CTE)} \\
+Consulta 13 (CTE, sem vs. com índice) & \texttt{historico\_pedido}: 656.757 / \texttt{pedido}: 200.000 & 55,306 ms & 52,579 ms & \texttt{Parallel Seq Scan} (\texttt{hp\_ini}, \texttt{hp\_fim}) & \texttt{Bitmap Index Scan} (\texttt{hp\_fim}); \texttt{Parallel Seq Scan} (\texttt{hp\_ini}) \\
+Teste não usado (\texttt{telefone.tipo}) & \texttt{telefone}: 495 & 0,089 ms & 0,100 ms & \texttt{Seq Scan} em \texttt{telefone} & \texttt{Seq Scan} (índice ignorado) \\
 \bottomrule
 \end{tabular}
 \end{table}
 \endgroup
 
 \begin{itemize}[leftmargin=1.5em]
-  \item \textbf{Consulta 6 (\texttt{idx\_pedido\_concluido\_loja\_forma} em 200.000 pedidos):} os blocos lidos caíram de \texttt{6.069} para \texttt{809} e o plano migrou para \texttt{Index Only Scan} em ambos os acessos a \texttt{pedido}, reduzindo o custo estimado de \texttt{33.330,44} para \texttt{758,45} (-97,7\%) e a mediana real de \texttt{24,071 ms} para \textbf{4,692 ms} (-80,5\%, cerca de 5,1x mais rápida). Em linhas, o planejador estimou \texttt{rows=60} contra \texttt{90.00} reais sem prejudicar a escolha ótima do índice.
-  \item \textbf{Consultas 9 e 10 (Logística):} na Consulta~10, \texttt{idx\_\allowbreak{}entrega\_\allowbreak{}ativa\_\allowbreak{}previsao\_\allowbreak{}pedido} reduziu a leitura de \texttt{entrega} de 407 para 5 blocos (192 linhas atrasadas contra 169 estimadas), caindo de \texttt{4,091 ms} para \textbf{1,420 ms} (-65,3\%). Já na Consulta~9, embora \texttt{idx\_\allowbreak{}entrega\_\allowbreak{}rota} elimine o \texttt{Hash Right Join} e derrube o custo inicial de \texttt{2224,97} para \texttt{0,57}, a mediana total ficou praticamente inalterada (\texttt{12,022 ms} vs. \texttt{12,328 ms}), porque todas as 14.366 rotas continuam sendo agregadas; seu ganho real está na consulta pontual por rota da \texttt{RN02}.
-  \item \textbf{Consultas 11 e 12 (Auditoria):} na Consulta~12, com o mesmo estado de cache aquecido nas duas fases (\texttt{shared read=0}), os blocos lidos em \texttt{historico\_\allowbreak{}entrega} caíram de 875 para 295 via \texttt{Bitmap Index Scan}, reduzindo a mediana em 25,3\% (\texttt{18,567 ms} para \textbf{13,870 ms}). Na Consulta~11, o tempo ficou praticamente inalterado (\texttt{62,885 ms} para \texttt{61,139 ms}, -2,8\% dentro da variação), pois \texttt{hp\_pago} seleciona 114.060 linhas (~17,4\%) e \texttt{hp\_aceito} continua em \texttt{Parallel Seq Scan}.
-  \item \textbf{Consulta 13 — devolutiva da E5 (\texttt{historico\_pedido}: 656.757 linhas):} no PostgreSQL 18.7 com \texttt{SET statement\_timeout = '60s'}, a versão correlacionada original foi \textbf{cancelada ao atingir 60 s} devido à repetição do \texttt{SubPlan 1} (\texttt{cost=14984.07} por linha externa). A reescrita com a CTE \texttt{duracoes\_\allowbreak{}pedidos} calculou as durações uma única vez (28.539 linhas / \texttt{2.040 kB} em memória), baixando a mediana sem índices para \textbf{55,306 ms}. Com \texttt{idx\_\allowbreak{}historico\_\allowbreak{}pedido\_\allowbreak{}status\_\allowbreak{}data\_\allowbreak{}hora}, o ramo \texttt{hp\_fim} (\texttt{status = 'concluido'}, ~4,3\% da tabela) migrou para \texttt{Bitmap Index Scan} + \texttt{Parallel Bitmap Heap Scan}, resultando em \textbf{52,579 ms} (-4,9\%, melhoria discreta porque os ramos paralelos de \texttt{hp\_ini} e \texttt{pedido} dominam a junção hash).
-  \item \textbf{Casos em que o índice criado NÃO é usado:} além do exemplo em tabela pequena (\texttt{idx\_\allowbreak{}telefone\_\allowbreak{}tipo}, descartado em \texttt{telefone} com 495 linhas e 4 páginas porque \texttt{'celular'} seleciona ~60,6\%, mantendo \texttt{Seq Scan} em \texttt{0,089 ms} $\rightarrow$ \texttt{0,100 ms}), o fenômeno fica ainda mais evidente na tabela grande \texttt{historico\_\allowbreak{}pedido} (656.757 linhas): o otimizador usa \texttt{idx\_\allowbreak{}historico\_\allowbreak{}pedido\_\allowbreak{}status\_\allowbreak{}data\_\allowbreak{}hora} para \texttt{'concluido'} (~4,3\%) e \texttt{'pago'} (~17,4%), mas \textbf{o descarta explicitamente} para \texttt{'aceito'} (142.814 linhas, ~21,7\% na Consulta~11) e \texttt{'solicitado'} (200.000 linhas, ~30,5\% na Consulta~13), preferindo \texttt{Parallel Seq Scan} porque acessos via bitmap sobre mais de um quinto dos blocos custam mais que a varredura sequencial paralela.
+  \item \textbf{Consulta 6 (\texttt{pedido}: 200.000 linhas):} blocos lidos caíram de \texttt{6.069} para \texttt{809} via \texttt{Index Only Scan} em \texttt{idx\_\allowbreak{}pedido\_\allowbreak{}concluido\_\allowbreak{}loja\_\allowbreak{}forma}, reduzindo o custo estimado de \texttt{33.330,44} para \texttt{758,45} (-97,7\%) e a mediana real de \texttt{24,071 ms} para \textbf{4,692 ms} (-80,5\%); o otimizador estimou \texttt{rows=60} contra \texttt{90.00} reais sem prejudicar a escolha ótima.
+  \item \textbf{Consultas 9 e 10 (Logística):} na Consulta~10, \texttt{idx\_\allowbreak{}entrega\_\allowbreak{}ativa\_\allowbreak{}previsao\_\allowbreak{}pedido} reduziu a leitura de \texttt{entrega} de 407 para 5 blocos (192 linhas reais contra 169 estimadas), caindo de \texttt{4,091 ms} para \textbf{1,420 ms} (-65,3\%). Na Consulta~9, \texttt{idx\_\allowbreak{}entrega\_\allowbreak{}rota} trocou \texttt{Hash Right Join} por \texttt{Merge Left Join} (custo inicial \texttt{2224,97} $\rightarrow$ \texttt{0,57}), porém a mediana total ficou praticamente inalterada (\texttt{12,022 ms} vs. \texttt{12,328 ms}) por agregar todas as 14.366 rotas; seu benefício prático está na checagem pontual da \texttt{RN02}.
+  \item \textbf{Consultas 11 e 12 (Auditoria):} na Consulta~12, com cache aquecido nas duas fases, os blocos em \texttt{historico\_\allowbreak{}entrega} caíram de 875 para 295 via \texttt{Bitmap Index Scan}, reduzindo a mediana de \texttt{18,567 ms} para \textbf{13,870 ms} (-25,3\%). Na Consulta~11, o tempo ficou praticamente inalterado (\texttt{62,885 ms} vs. \texttt{61,139 ms}), pois \texttt{hp\_pago} seleciona 114.060 linhas (cerca de 17,4\%) e \texttt{hp\_aceito} permanece em \texttt{Parallel Seq Scan}.
+  \item \textbf{Consulta 13 — devolutiva da E5 (\texttt{historico\_pedido}: 656.757 linhas):} com \texttt{SET statement\_timeout = '60s'}, a versão correlacionada original foi cancelada em 60 s pela repetição de \texttt{SubPlan 1} (\texttt{cost=14984.07}). A reescrita com a CTE \texttt{duracoes\_\allowbreak{}pedidos} baixou a mediana sem índice para \textbf{55,306 ms}; com \texttt{idx\_\allowbreak{}historico\_\allowbreak{}pedido\_\allowbreak{}status\_\allowbreak{}data\_\allowbreak{}hora}, \texttt{hp\_fim} (\texttt{status = 'concluido'}, cerca de 4,3\% das linhas) migrou para \texttt{Bitmap Index Scan}, atingindo \textbf{52,579 ms} (-4,9\%, ganho discreto porque \texttt{hp\_ini} e \texttt{pedido} dominam a junção paralela).
+  \item \textbf{Índices descartados pelo otimizador:} em tabela pequena (\texttt{telefone}, 495 linhas e 4 páginas), \texttt{'celular'} atinge cerca de 60,6\%, mantendo \texttt{Seq Scan} (\texttt{0,089 ms} vs. \texttt{0,100 ms}). Em tabela grande (\texttt{historico\_\allowbreak{}pedido}, 656.757 linhas), \texttt{idx\_\allowbreak{}historico\_\allowbreak{}pedido\_\allowbreak{}status\_\allowbreak{}data\_\allowbreak{}hora} é usado para \texttt{'concluido'} (cerca de 4,3\%) e \texttt{'pago'} (cerca de 17,4\%), mas descartado em \texttt{hp\_aceito} (Consulta~11, cerca de 21,7\%) e \texttt{hp\_ini} (Consulta~13, cerca de 30,5\%) em favor de \texttt{Parallel Seq Scan}.
 \end{itemize}
 
-\subsubsection*{Saída de \texttt{EXPLAIN (ANALYZE, BUFFERS)} antes e depois (Consulta~6)}
-
-\begin{lstlisting}[language={},basicstyle=\ttfamily\scriptsize]
--- ANTES (sem 07_indices.sql, cache aquecido, shared read=0):
-Nested Loop Anti Join  (cost=5541.70..33330.44 rows=60 width=44) (actual time=25.014..25.155 rows=90.00 loops=1)
-  Join Filter: (NOT (ANY ((l.id_loja = (hashed SubPlan 2).col1) AND (pedido.forma_pagamento = (hashed SubPlan 2).col2))))
-  Rows Removed by Join Filter: 360
-  Buffers: shared hit=6069
-  ->  Index Scan using pk_loja on loja l  (cost=0.14..14.94 rows=120 width=44) (actual time=0.013..0.026 rows=120.00 loops=1)
-  ->  Materialize  (cost=5541.56..5542.40 rows=4 width=4) (actual time=0.088..0.089 rows=3.25 loops=120)
-        ->  Parallel Seq Scan on pedido  (cost=0.00..4499.59 rows=16753 width=4) (actual time=0.015..7.506 rows=14269.50 loops=2)
-  SubPlan 2
-    ->  Seq Scan on pedido p  (cost=0.00..5529.00 rows=28480 width=12) (actual time=0.016..11.608 rows=28539.00 loops=1)
+Excerto de \texttt{EXPLAIN (ANALYZE, BUFFERS)} antes e depois para a Consulta~6 (planos completos em \texttt{sql/experimentos.md}):
+\begin{lstlisting}[style=e6codigo,language={}]
+-- ANTES:
+Nested Loop Anti Join (cost=5541.70..33330.44 rows=60 width=44) (actual time=25.014..25.155 rows=90.00 loops=1)
+  -> Parallel Seq Scan on pedido (cost=0.00..4499.59 rows=16753 width=4)
+  SubPlan 2 -> Seq Scan on pedido p (cost=0.00..5529.00 rows=28480 width=12)
 Execution Time: 25.307 ms
-
--- DEPOIS (com idx_pedido_concluido_loja_forma e mapa de visibilidade, shared read=0):
-Sort  (cost=758.30..758.45 rows=60 width=44) (actual time=4.593..4.598 rows=90.00 loops=1)
-  Sort Key: l.id_loja
-  Buffers: shared hit=814
-  ->  Nested Loop Anti Join  (cost=611.74..756.53 rows=60 width=44) (actual time=4.073..4.556 rows=90.00 loops=1)
-        ->  Index Only Scan using idx_pedido_concluido_loja_forma on pedido  (cost=0.29..540.39 rows=28540 width=4) (Heap Fetches: 7)
-        SubPlan 1
-          ->  Index Only Scan using idx_pedido_concluido_loja_forma on pedido p  (cost=0.29..9.87 rows=79 width=0) (Heap Fetches: 0, loops=390)
+-- DEPOIS:
+Sort (cost=758.30..758.45 rows=60 width=44) (actual time=4.593..4.598 rows=90.00 loops=1)
+  -> Index Only Scan using idx_pedido_concluido_loja_forma on pedido (cost=0.29..540.39 rows=28540 width=4)
+  -> SubPlan 1 -> Index Only Scan using idx_pedido_concluido_loja_forma on pedido p (cost=0.29..9.87 rows=79 width=0)
 Execution Time: 4.692 ms
 \end{lstlisting}
 
@@ -1789,76 +1714,52 @@ Execution Time: 4.692 ms
 \section{Protótipo da Aplicação}
 \label{sec:prototipo}
 
-O protótipo web (\texttt{app/}) foi estruturado em \textbf{Spring Boot 3.5 (Java 21)} com \textbf{HikariCP/\allowbreak{}JDBC}, \textbf{Flyway} (aplicação automática de \texttt{01\_\allowbreak{}esquema.sql}, \texttt{02\_\allowbreak{}carga.sql}, \texttt{05\_\allowbreak{}visoes.sql}, \texttt{06\_\allowbreak{}triggers.sql} e \texttt{07\_\allowbreak{}indices.sql}), \textbf{jOOQ (\texttt{DSLContext})} para acesso tipado e parametrizado ao \textbf{PostgreSQL 18}, e interface \textbf{React + TypeScript + Vite} com \textbf{exatamente duas telas}. As instruções de execução constam em \texttt{app/LEIAME.md}.
+O protótipo web (\texttt{app/}) combina \textbf{Spring Boot 3.5 (Java 21)}, \textbf{Flyway}, \textbf{jOOQ (\texttt{DSLContext})} sobre \textbf{PostgreSQL 18} e \textbf{React + Vite}, expondo estritamente duas telas em \texttt{app/backend/} e \texttt{app/frontend/} (instruções em \texttt{app/LEIAME.md}).
 
 \subsection{Mapeamento das Telas aos Requisitos da Seção 2}
 \label{sec:prototipo-telas}
 
+\begingroup
+\setlength{\tabcolsep}{4pt}
 \begin{table}[htbp]
 \centering
 \caption{Associação entre as duas telas do protótipo e os requisitos/regras da Seção 2.}
 \label{tab:telas-requisitos}
-\begin{tabular}{@{}p{0.25\textwidth}p{0.43\textwidth}p{0.24\textwidth}@{}}
+\small
+\begin{tabular}{@{} >{\raggedright\arraybackslash}p{0.23\textwidth} >{\raggedright\arraybackslash}p{0.44\textwidth} >{\raggedright\arraybackslash}p{0.24\textwidth} @{}}
 \toprule
-\textbf{Tela (Rota)} & \textbf{Funcionalidade e Operações no Banco} & \textbf{Requisitos e Regras} \\
+\textbf{Tela (Rota)} & \textbf{Operações no Banco} & \textbf{Requisitos e Regras} \\
 \midrule
-Tela 1: Inserção de Pedido (\texttt{/}) & Seleção de cliente ativo, loja aberta, itens do catálogo, endereço vinculado e forma de pagamento; inserção transacional em \texttt{pedido} e \texttt{item\_\allowbreak{}pedido} com disparo automático de auditoria (\texttt{historico\_\allowbreak{}pedido}) e exibição na interface de eventuais violações \texttt{SQLSTATE 23514} (ex.: \texttt{RR03}, \texttt{RN01/\allowbreak{}RR04}). & RF01, RF02, RN01, RN04, RN07, RN09, RR03, RR04, RR09, RR10 \\
-Tela 2: Consulta Parametrizada e Seção 6 (\texttt{/relatorios}) & Filtro parametrizado de pedidos por \texttt{idLoja}, \texttt{status}, \texttt{dataInicio}, \texttt{dataFim} e \texttt{limit}; leitura da visão \texttt{vw\_\allowbreak{}resumo\_\allowbreak{}financeiro\_\allowbreak{}loja}; e execução ao vivo das consultas C5--C13 da Seção 6 com parâmetro opcional de loja. & RF05, RF06, RF07, RF08, RF10, RN02, RN03, RN04, RN05, RN13 \\
+Tela 1: Inserção (\texttt{/}) & Seleciona cliente, loja, itens, endereço e pagamento; grava em \texttt{pedido}/\texttt{item\_\allowbreak{}pedido} com exibição de erros \texttt{23514} (\texttt{RR03}, \texttt{RN01/\allowbreak{}RR04}). & RF01, RF02, RN01, RN04, RN07, RN09, RR03, RR04, RR09, RR10 \\
+Tela 2: Consulta (\texttt{/relatorios}) & Filtra por \texttt{idLoja}, \texttt{status}, período e \texttt{limit}; lê \texttt{vw\_\allowbreak{}resumo\_\allowbreak{}financeiro\_\allowbreak{}loja} e executa C5--C13 ao vivo. & RF05, RF06, RF07, RF08, RF10, RN02, RN03, RN04, RN05, RN13 \\
 \bottomrule
 \end{tabular}
 \end{table}
+\endgroup
 
 \subsection{Conexão com o Banco e Consultas Parametrizadas}
 \label{sec:prototipo-codigo}
 
-A estratégia adotada combina \textbf{consultas tipadas via jOOQ (\texttt{DSLContext})} e \textbf{SQL parametrizado com marcadores posicionais (\texttt{?}) via \texttt{PreparedStatement}}: \textbf{valores informados pelo usuário nunca são concatenados em comandos SQL}.
-
-\subsubsection*{1. Abertura da conexão (\texttt{application.yml}, HikariCP e injeção de \texttt{DSLContext})}
-
-A abertura e o gerenciamento do pool de conexões JDBC são delegados ao \textbf{Spring Boot + HikariCP} a partir dos parâmetros em \texttt{app/backend/\allowbreak{}src/\allowbreak{}main/\allowbreak{}resources/\allowbreak{}application.yml}. O Spring cria o \texttt{DataSource} (\texttt{HikariDataSource}) e injeta o \texttt{DSLContext} autoconfigurado nos repositórios Java:
-
-\begin{lstlisting}[language={},basicstyle=\ttfamily\scriptsize]
-spring:
-  config:
-    import: optional:file:../../../.env[.properties],optional:file:.env[.properties]
+A abertura e o pool de conexões são delegados ao \textbf{Spring Boot + HikariCP} via bloco \texttt{datasource} de \texttt{app/backend/\allowbreak{}src/\allowbreak{}main/\allowbreak{}resources/\allowbreak{}application.yml}, que injeta o \texttt{DSLContext} nos repositórios (\texttt{app/backend/.../\allowbreak{}comercio/\allowbreak{}repository/}):
+\begin{lstlisting}[style=e6codigo,language={}]
   datasource:
     url: ${DB_URL:jdbc:postgresql://localhost:5433/roteamento_db}
     username: sistemaRoteamento
     password: ${POSTGRES_PASSWORD}
     driver-class-name: org.postgresql.Driver
-  jooq:
-    sql-dialect: postgres
 \end{lstlisting}
 
-\begin{lstlisting}[language=Java,basicstyle=\ttfamily\scriptsize]
-@Repository
-public class PedidoRepository {
-    private final DSLContext dsl; // Conectado via DataSource (HikariCP) autoconfigurado
-    public PedidoRepository(DSLContext dsl) { this.dsl = dsl; }
-}
-\end{lstlisting}
-
-\subsubsection*{2. Execução de consulta parametrizada (\texttt{PedidoRepository} e \texttt{RelatorioComercioRepository})}
-
-Na busca filtrada de pedidos por loja, status e período (Tela~2), os parâmetros fornecidos pelo usuário são vinculados como \textit{bind variables} pelo jOOQ. Já nas consultas da Seção~6 executadas ao vivo, o valor opcional \texttt{idLoja} é vinculado via marcador posicional \texttt{?} em \texttt{PreparedStatement}:
-
-\begin{lstlisting}[language=Java,basicstyle=\ttfamily\scriptsize]
-// Trecho de PedidoRepository.java (DSL tipo-segura com bind parameters automaticos)
+As consultas ligam toda entrada do usuário como parâmetro em \texttt{PreparedStatement} (via jOOQ), sem concatenação ao texto SQL (\texttt{PedidoRepository.java} e \texttt{RelatorioComercioRepository.java}):
+\begin{lstlisting}[style=e6codigo,language=Java]
+// PedidoRepository.java (listarPedidos)
 List<Condition> conditions = new ArrayList<>();
-if (idLoja != null) conditions.add(PEDIDO.ID_LOJA.eq(idLoja));
-if (status != null) conditions.add(PEDIDO.STATUS.eq(status));
-if (dataInicio != null) conditions.add(PEDIDO.DATA_PEDIDO.greaterOrEqual(dataInicio));
-if (dataFim != null) conditions.add(PEDIDO.DATA_PEDIDO.lessOrEqual(dataFim));
-
-return dsl.select(PEDIDO.ID_PEDIDO, PEDIDO.ID_LOJA, LOJA.NOME, /* ... */)
-          .from(PEDIDO)
-          .join(LOJA).on(LOJA.ID_LOJA.eq(PEDIDO.ID_LOJA))
-          .where(DSL.and(conditions))
-          .orderBy(PEDIDO.DATA_PEDIDO.desc(), PEDIDO.ID_PEDIDO.desc())
-          .limit(safeLimit)
-          .fetch(this::mapPedidoDetalhado);
-
-// Trecho de RelatorioComercioRepository.java (SQL parametrizado com ? sem concatenacao)
+if (idLoja != null) { conditions.add(PEDIDO.ID_LOJA.eq(idLoja)); }
+if (status != null) { conditions.add(PEDIDO.STATUS.eq(status)); }
+        .where(DSL.and(conditions))
+        .orderBy(PEDIDO.ID_PEDIDO.desc())
+        .limit(safeLimit)
+        .fetch(this::mapPedidoDetalhado);
+// RelatorioComercioRepository.java (executarSql)
 Result<Record> result = params.length > 0 ? dsl.fetch(sql, params) : dsl.fetch(sql);
 \end{lstlisting}
 
@@ -1890,7 +1791,7 @@ Result<Record> result = params.length > 0 ? dsl.fetch(sql, params) : dsl.fetch(s
 2.1 Requisitos do sistema & Claude (Anthropic) & Apontou requisitos com regras embutidas (RF03, RF05 e RF08). A equipe decidiu manter nos requisitos só a funcionalidade e mover as condições para regras de negócio. \\
 \addlinespace
 
-2.2 Regras de negócio & Claude (Anthropic) & Análise da coerência da coluna ``onde será implementada'' e sugestão das novas regras RN12 e RN13, além da separação de RN10 e RN11. A equipe discutiu cada ponto e tomou as decisões finais: RN02 como restrição no DDL usando uma coluna de posição, RN07 como restrição no DDL com chaves estrangeiras compostas, RN05 reformulada como restrição de soma e RN10/RN11 separadas. \\
+2.2 Regras de negócio & Claude (Anthropic) & Análise da coerência da coluna ``onde será implementada'' e sugestão das novas regras RN12 e RN13, além da separação de RN10 e RN11. A equipe discutiu cada ponto e tomou as decisões iniciais na E2 (RN02 inicialmente cogitada no DDL com coluna de posição e posteriormente consolidada por gatilho na E6, Seção~7.2), RN07 como restrição no DDL com chaves estrangeiras compostas, RN05 reformulada como restrição de soma (complementada por gatilho na E6) e RN10/RN11 separadas. \\
 \addlinespace
 
 2.3 DER: levantamento de entidades e relacionamentos & Gemini (Google) e Claude (Anthropic) & O Gemini nos apoiou no levantamento inicial de entidades e cardinalidades. O Claude pesquisou na web campos baseados no iFood para serem usados como referência. Para cada ponto apresentado pelas LLM's respondemos cada questão com base no funcionamento que esperamos para o sistema e decidimos todos os pontos. \\
